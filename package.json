@@ -1,0 +1,31 @@
+{
+  "name": "skyai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SKYAI — AI-powered global trade platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "npm run generate --workspace=@skyai/database",
+    "db:migrate": "npm run migrate --workspace=@skyai/database",
+    "db:studio": "npm run studio --workspace=@skyai/database",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "packageManager": "npm@10.8.0"
+}

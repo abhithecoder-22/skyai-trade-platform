@@ -1,0 +1,21 @@
+export const config = {
+  port: parseInt(process.env.PORT || "4000", 10),
+  appUrl: process.env.APP_URL || "http://localhost:3000",
+  jwt: {
+    secret: process.env.JWT_SECRET || "dev-secret-change-me",
+    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+  },
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY || "",
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
+  },
+  ai: {
+    openaiKey: process.env.OPENAI_API_KEY || "",
+    geminiKey: process.env.GOOGLE_GEMINI_API_KEY || "",
+  },
+  logistics: {
+    dhlApiKey: process.env.DHL_API_KEY || "",
+    fedexApiKey: process.env.FEDEX_API_KEY || "",
+    fedexApiSecret: process.env.FEDEX_API_SECRET || "",
+  },
+} as const;

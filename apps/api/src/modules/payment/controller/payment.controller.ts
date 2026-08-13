@@ -1,0 +1,21 @@
+import { Response } from "express";
+import { ResponseUtil } from "../../../core/utils/response.util";
+import { AuthRequest } from "../../../middleware/auth.middleware";
+import { PaymentService } from "../service/payment.service";
+import { CreateCheckoutInputModel } from "../model/payment.model";
+
+export class PaymentController {
+  constructor(private readonly paymentService: PaymentService) {}
+
+  createCheckout = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const input = req.body as CreateCheckoutInputModel;
+    const session = await this.paymentService.createCheckout(input);
+    return ResponseUtil.success(res, session);
+  };
+
+  handleWebhook = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const signature = req.headers["stripe-signature"] as string;
+    const result = await this.paymentService.handleWebhook(req.body as Buffer, signature);
+    return ResponseUtil.success(res, result);
+  };
+}

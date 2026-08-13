@@ -1,0 +1,33 @@
+import { Response } from "express";
+import { ResponseUtil } from "../../../core/utils/response.util";
+import { AuthRequest } from "../../../middleware/auth.middleware";
+import { OrderService } from "../service/order.service";
+import { CreateOrderInputModel, OrderListQueryModel, ShipOrderInputModel } from "../model/order.model";
+
+export class OrderController {
+  constructor(private readonly orderService: OrderService) {}
+
+  create = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const buyerId = req.user?.id ?? "placeholder";
+    const input = req.body as CreateOrderInputModel;
+    const order = await this.orderService.create(buyerId, input);
+    return ResponseUtil.created(res, order);
+  };
+
+  list = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const query = req.query as unknown as OrderListQueryModel;
+    const { items, meta } = await this.orderService.list(query);
+    return ResponseUtil.paginated(res, items, meta);
+  };
+
+  getById = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const order = await this.orderService.getById(req.params.id);
+    return ResponseUtil.success(res, order);
+  };
+
+  ship = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const input = req.body as ShipOrderInputModel;
+    const order = await this.orderService.ship(req.params.id, input);
+    return ResponseUtil.success(res, order);
+  };
+}
