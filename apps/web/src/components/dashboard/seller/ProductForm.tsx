@@ -1,24 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { useCreateProductMutation } from "@/services";
-import { getErrorMessage } from "@/services";
+import { useCreateProductMutation, useUpdateProductMutation, getErrorMessage } from "@/services";
 import { PRODUCT_CATEGORIES } from "@/utils";
 import { Button, InputField } from "@/components/auth/shared";
+import type { Product } from "@/models";
 
-export function CreateProductForm({ onDone }: { onDone: () => void }) {
-  const [createProduct, { isLoading }] = useCreateProductMutation();
+interface ProductFormProps {
+  /** Pass an existing product to edit it in place; omit to create a new listing. */
+  product?: Product;
+  onDone: () => void;
+}
+
+export function ProductForm({ product, onDone }: ProductFormProps) {
+  const isEditing = !!product;
+  const [createProduct, { isLoading: creating }] = useCreateProductMutation();
+  const [updateProduct, { isLoading: updating }] = useUpdateProductMutation();
+  const isLoading = creating || updating;
   const [error, setError] = useState("");
   const [form, setForm] = useState({
-    title: "",
-    description: "",
-    price: "",
-    currency: "USD",
-    category: PRODUCT_CATEGORIES[0] as string,
-    originCountry: "",
-    hsCode: "",
-    weight: "",
-    weightUnit: "KG" as "KG" | "LB",
+    title: product?.title ?? "",
+    description: product?.description ?? "",
+    price: product ? String(product.price) : "",
+    currency: product?.currency ?? "USD",
+    category: (product?.category ?? PRODUCT_CATEGORIES[0]) as string,
+    originCountry: product?.originCountry ?? "",
+    hsCode: product?.hsCode ?? "",
+    weight: product?.weight ? String(product.weight) : "",
+    weightUnit: (product?.weightUnit ?? "KG") as "KG" | "LB",
   });
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -27,18 +36,24 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const payload = {
+      title: form.title,
+      description: form.description,
+      price: Number(form.price),
+      currency: form.currency,
+      category: form.category,
+      originCountry: form.originCountry.toUpperCase(),
+      hsCode: form.hsCode || undefined,
+      weight: form.weight ? Number(form.weight) : undefined,
+      weightUnit: form.weight ? form.weightUnit : undefined,
+    };
+
     try {
-      await createProduct({
-        title: form.title,
-        description: form.description,
-        price: Number(form.price),
-        currency: form.currency,
-        category: form.category,
-        originCountry: form.originCountry.toUpperCase(),
-        hsCode: form.hsCode || undefined,
-        weight: form.weight ? Number(form.weight) : undefined,
-        weightUnit: form.weight ? form.weightUnit : undefined,
-      }).unwrap();
+      if (isEditing) {
+        await updateProduct({ id: product.id, ...payload }).unwrap();
+      } else {
+        await createProduct(payload).unwrap();
+      }
       onDone();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -47,7 +62,7 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
-      <h3 className="text-base font-semibold text-slate-900">New listing</h3>
+      <h3 className="text-base font-semibold text-slate-900">{isEditing ? "Edit listing" : "New listing"}</h3>
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <InputField label="Title" name="title" required value={form.title} onChange={set("title")} placeholder="Ethiopian Coffee Beans" />
@@ -123,7 +138,7 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
           Cancel
         </Button>
         <Button type="submit" loading={isLoading}>
-          Publish listing
+          {isEditing ? "Save changes" : "Publish listing"}
         </Button>
       </div>
     </form>

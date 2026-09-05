@@ -1,20 +1,38 @@
 "use client";
 
+import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import {
   useGetAdminStatsQuery,
   useGetAdminUsersQuery,
   useGetAdminProductsQuery,
+  useGetOrdersQuery,
   useUpdateUserStatusMutation,
   useUpdateProductStatusMutation,
 } from "@/services";
-import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard } from "@/components/dashboard/shared";
+import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard, Pagination } from "@/components/dashboard/shared";
+
+const PAGE_SIZE = 10;
 
 export function AdminDashboardContent() {
   const { user, isLoading: authLoading } = useAuth("ADMIN");
+  const [usersPage, setUsersPage] = useState(1);
+  const [productsPage, setProductsPage] = useState(1);
+  const [ordersPage, setOrdersPage] = useState(1);
+
   const { data: statsData, isLoading: statsLoading } = useGetAdminStatsQuery(undefined, { skip: !user });
-  const { data: usersData, isLoading: usersLoading } = useGetAdminUsersQuery(undefined, { skip: !user });
-  const { data: productsData, isLoading: productsLoading } = useGetAdminProductsQuery(undefined, { skip: !user });
+  const { data: usersData, isLoading: usersLoading } = useGetAdminUsersQuery(
+    { page: usersPage, limit: PAGE_SIZE },
+    { skip: !user }
+  );
+  const { data: productsData, isLoading: productsLoading } = useGetAdminProductsQuery(
+    { page: productsPage, limit: PAGE_SIZE },
+    { skip: !user }
+  );
+  const { data: ordersData, isLoading: ordersLoading } = useGetOrdersQuery(
+    { page: ordersPage, limit: PAGE_SIZE },
+    { skip: !user }
+  );
   const [updateUserStatus] = useUpdateUserStatusMutation();
   const [updateProductStatus] = useUpdateProductStatusMutation();
 
@@ -23,6 +41,7 @@ export function AdminDashboardContent() {
   const stats = statsData?.data;
   const users = usersData?.data ?? [];
   const products = productsData?.data ?? [];
+  const orders = ordersData?.data ?? [];
 
   return (
     <DashboardShell role="ADMIN" userName={user.fullName} title="Platform Overview">
@@ -43,6 +62,45 @@ export function AdminDashboardContent() {
           </>
         )}
       </div>
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-base font-semibold text-slate-900">Orders</h2>
+        {ordersLoading ? (
+          <LoadingRows />
+        ) : orders.length === 0 ? (
+          <EmptyState message="No orders yet." />
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Order</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Placed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {orders.map((o) => (
+                  <tr key={o.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-mono text-xs text-slate-500">{o.id.slice(0, 8)}</td>
+                    <td className="px-4 py-3 text-slate-600">{o.isInternational ? "International" : "Domestic"}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {o.totalAmount} {o.currency}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={o.status} />
+                    </td>
+                    <td className="px-4 py-3 text-slate-500">{new Date(o.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination page={ordersPage} limit={PAGE_SIZE} total={ordersData?.meta.total ?? 0} onPageChange={setOrdersPage} />
+          </div>
+        )}
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3 text-base font-semibold text-slate-900">Users</h2>
@@ -92,6 +150,7 @@ export function AdminDashboardContent() {
                 ))}
               </tbody>
             </table>
+            <Pagination page={usersPage} limit={PAGE_SIZE} total={usersData?.meta.total ?? 0} onPageChange={setUsersPage} />
           </div>
         )}
       </section>
@@ -146,6 +205,7 @@ export function AdminDashboardContent() {
                 ))}
               </tbody>
             </table>
+            <Pagination page={productsPage} limit={PAGE_SIZE} total={productsData?.meta.total ?? 0} onPageChange={setProductsPage} />
           </div>
         )}
       </section>

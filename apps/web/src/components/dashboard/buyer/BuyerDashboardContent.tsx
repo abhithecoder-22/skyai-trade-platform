@@ -1,13 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useGetOrdersQuery } from "@/services";
-import { DashboardShell, StatusBadge, EmptyState, LoadingRows } from "@/components/dashboard/shared";
+import { DashboardShell, StatusBadge, EmptyState, LoadingRows, Pagination } from "@/components/dashboard/shared";
+
+const PAGE_SIZE = 10;
 
 export function BuyerDashboardContent() {
   const { user, isLoading: authLoading } = useAuth("BUYER");
-  const { data, isLoading } = useGetOrdersQuery(undefined, { skip: !user });
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useGetOrdersQuery({ page, limit: PAGE_SIZE }, { skip: !user });
 
   if (authLoading || !user) return null;
 
@@ -67,6 +71,7 @@ export function BuyerDashboardContent() {
               ))}
             </tbody>
           </table>
+          <Pagination page={page} limit={PAGE_SIZE} total={data?.meta.total ?? 0} onPageChange={setPage} />
         </div>
       )}
     </DashboardShell>

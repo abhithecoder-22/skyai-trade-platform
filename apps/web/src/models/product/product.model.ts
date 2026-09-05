@@ -42,3 +42,5 @@ export interface CreateProductRequest {
   weightUnit?: "KG" | "LB";
   images?: string[];
 }
+
+export type UpdateProductRequest = Partial<CreateProductRequest>;

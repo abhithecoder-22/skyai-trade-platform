@@ -4,5 +4,7 @@ export {
   useGetProductByIdQuery,
   useGetMyProductsQuery,
   useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeactivateProductMutation,
   useLazyGetProductsQuery,
 } from "./productApi";

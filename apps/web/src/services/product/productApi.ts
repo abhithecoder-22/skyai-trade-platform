@@ -3,7 +3,9 @@ import type {
   ProductDetailResponse,
   ProductListQuery,
   ProductListResponse,
+  UpdateProductRequest,
 } from "@/models/product";
+import type { ApiSuccessResponse } from "@/models/shared";
 import { baseApi } from "../shared/baseApi";
 
 export const productApi = baseApi.injectEndpoints({
@@ -43,6 +45,25 @@ export const productApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: "Product", id: "LIST" }],
     }),
+
+    updateProduct: builder.mutation<ProductDetailResponse, { id: string } & UpdateProductRequest>({
+      query: ({ id, ...body }) => ({
+        url: `/products/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [{ type: "Product", id }, { type: "Product", id: "LIST" }],
+    }),
+
+    deactivateProduct: builder.mutation<ApiSuccessResponse<unknown>, string>({
+      query: (id) => ({
+        url: `/products/${id}`,
+        method: "DELETE",
+        // The API returns 204 No Content — an empty body would break the default JSON parser.
+        responseHandler: async (response) => (response.status === 204 ? { data: null } : response.json()),
+      }),
+      invalidatesTags: (_result, _error, id) => [{ type: "Product", id }, { type: "Product", id: "LIST" }],
+    }),
   }),
 });
 
@@ -51,5 +72,7 @@ export const {
   useGetProductByIdQuery,
   useGetMyProductsQuery,
   useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeactivateProductMutation,
   useLazyGetProductsQuery,
 } = productApi;

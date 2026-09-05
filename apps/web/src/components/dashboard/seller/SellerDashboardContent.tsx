@@ -2,31 +2,46 @@
 
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useGetMyProductsQuery, useGetOrdersQuery } from "@/services";
-import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard } from "@/components/dashboard/shared";
+import { useGetMyProductsQuery, useGetOrdersQuery, useDeactivateProductMutation } from "@/services";
+import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard, Pagination } from "@/components/dashboard/shared";
 import { Button } from "@/components/auth/shared";
-import { CreateProductForm } from "./CreateProductForm";
+import type { Product } from "@/models";
+import { ProductForm } from "./ProductForm";
 import { ShipOrderForm } from "./ShipOrderForm";
+
+const PAGE_SIZE = 10;
 
 export function SellerDashboardContent() {
   const { user, isLoading: authLoading } = useAuth("SELLER");
   const [showForm, setShowForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [shippingOrderId, setShippingOrderId] = useState<string | null>(null);
+  const [productsPage, setProductsPage] = useState(1);
 
-  const { data: productsData, isLoading: productsLoading } = useGetMyProductsQuery(undefined, { skip: !user });
+  const { data: productsData, isLoading: productsLoading } = useGetMyProductsQuery(
+    { page: productsPage, limit: PAGE_SIZE },
+    { skip: !user }
+  );
   const { data: ordersData, isLoading: ordersLoading } = useGetOrdersQuery(undefined, { skip: !user });
+  const [deactivateProduct] = useDeactivateProductMutation();
 
   if (authLoading || !user) return null;
 
   const products = productsData?.data ?? [];
+  const productsTotal = productsData?.meta.total ?? 0;
   const orders = ordersData?.data ?? [];
   const activeListings = products.filter((p) => p.status === "ACTIVE").length;
   const pendingShipments = orders.filter((o) => o.status === "PAID").length;
 
+  const handleDeactivate = async (product: Product) => {
+    if (!window.confirm(`Deactivate "${product.title}"? Buyers won't be able to find it anymore.`)) return;
+    await deactivateProduct(product.id);
+  };
+
   return (
     <DashboardShell role="SELLER" userName={user.fullName} title="Seller Overview">
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Listings" value={products.length} />
+        <StatCard label="Listings" value={productsTotal} />
         <StatCard label="Active listings" value={activeListings} />
         <StatCard label="Orders received" value={orders.length} />
         <StatCard label="Awaiting shipment" value={pendingShipments} />
@@ -35,7 +50,7 @@ export function SellerDashboardContent() {
       <section className="mb-8">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-900">My listings</h2>
-          {!showForm && (
+          {!showForm && !editingProduct && (
             <Button onClick={() => setShowForm(true)} className="h-9 px-3">
               + Add product
             </Button>
@@ -44,7 +59,13 @@ export function SellerDashboardContent() {
 
         {showForm && (
           <div className="mb-4">
-            <CreateProductForm onDone={() => setShowForm(false)} />
+            <ProductForm onDone={() => setShowForm(false)} />
+          </div>
+        )}
+
+        {editingProduct && (
+          <div className="mb-4">
+            <ProductForm product={editingProduct} onDone={() => setEditingProduct(null)} />
           </div>
         )}
 
@@ -61,6 +82,7 @@ export function SellerDashboardContent() {
                   <th className="px-4 py-3">Price</th>
                   <th className="px-4 py-3">Origin</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -74,10 +96,29 @@ export function SellerDashboardContent() {
                     <td className="px-4 py-3">
                       <StatusBadge status={p.status} />
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-3">
+                        <button
+                          onClick={() => setEditingProduct(p)}
+                          className="text-xs font-medium text-brand-600 hover:text-brand-700"
+                        >
+                          Edit
+                        </button>
+                        {p.status !== "INACTIVE" && (
+                          <button
+                            onClick={() => handleDeactivate(p)}
+                            className="text-xs font-medium text-red-600 hover:text-red-700"
+                          >
+                            Deactivate
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <Pagination page={productsPage} limit={PAGE_SIZE} total={productsTotal} onPageChange={setProductsPage} />
           </div>
         )}
       </section>
