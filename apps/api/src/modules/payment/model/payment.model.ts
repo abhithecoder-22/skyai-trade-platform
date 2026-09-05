@@ -3,8 +3,8 @@ export type PaymentStatusModel = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED"
 export interface PaymentModel {
   id: string;
   orderId: string;
-  stripeSessionId?: string;
-  stripePaymentIntentId?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   amount: number;
   currency: string;
   status: PaymentStatusModel;
@@ -16,9 +16,13 @@ export interface CreateCheckoutInputModel {
   orderId: string;
 }
 
+/** Razorpay Checkout is a client-side widget, not a redirect URL — the
+ *  frontend uses these fields to open it directly. */
 export interface CheckoutSessionModel {
-  checkoutUrl: string;
-  sessionId: string;
+  razorpayOrderId: string;
+  razorpayKeyId: string;
+  amount: number;
+  currency: string;
 }
 
 export interface WebhookResultModel {

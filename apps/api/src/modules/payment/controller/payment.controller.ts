@@ -14,7 +14,7 @@ export class PaymentController {
   };
 
   handleWebhook = async (req: AuthRequest, res: Response): Promise<Response> => {
-    const signature = req.headers["stripe-signature"] as string;
+    const signature = req.headers["x-razorpay-signature"] as string;
     const result = await this.paymentService.handleWebhook(req.body as Buffer, signature);
     return ResponseUtil.success(res, result);
   };
