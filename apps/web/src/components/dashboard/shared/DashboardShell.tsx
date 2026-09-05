@@ -16,14 +16,17 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   BUYER: [
     { label: "Overview", href: "/dashboard/buyer", icon: "◻" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
+    { label: "Profile", href: "/profile", icon: "◐" },
   ],
   SELLER: [
     { label: "Overview", href: "/dashboard/seller", icon: "◻" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
+    { label: "Profile", href: "/profile", icon: "◐" },
   ],
   ADMIN: [
     { label: "Overview", href: "/dashboard/admin", icon: "◻" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
+    { label: "Profile", href: "/profile", icon: "◐" },
   ],
 };
 

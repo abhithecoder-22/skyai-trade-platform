@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getErrorMessage, useLoginMutation } from "@/services";
 import { TokenUtil } from "@/utils";
@@ -50,12 +51,9 @@ export function LoginForm() {
           <label htmlFor="password" className="text-sm font-medium text-slate-700">
             Password
           </label>
-          <button
-            type="button"
-            className="text-xs font-medium text-brand-600 hover:text-brand-700"
-          >
+          <Link href="/auth/forgot-password" className="text-xs font-medium text-brand-600 hover:text-brand-700">
             Forgot password?
-          </button>
+          </Link>
         </div>
         <input
           id="password"

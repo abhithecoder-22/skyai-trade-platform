@@ -1,1 +1,11 @@
-export { authApi, useLoginMutation, useRegisterMutation, useGetMeQuery, useLazyGetMeQuery } from "./authApi";
+export {
+  authApi,
+  useLoginMutation,
+  useRegisterMutation,
+  useGetMeQuery,
+  useLazyGetMeQuery,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+} from "./authApi";

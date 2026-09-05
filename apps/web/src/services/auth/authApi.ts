@@ -1,10 +1,15 @@
 import type {
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
   RegisterRequest,
   RegisterResponse,
+  ResetPasswordRequest,
+  UpdateProfileRequest,
 } from "@/models/auth";
+import type { ApiSuccessResponse } from "@/models/shared";
 import { baseApi } from "../shared/baseApi";
 
 export const authApi = baseApi.injectEndpoints({
@@ -30,8 +35,49 @@ export const authApi = baseApi.injectEndpoints({
       query: () => "/auth/me",
       providesTags: ["Auth"],
     }),
+
+    updateProfile: builder.mutation<MeResponse, UpdateProfileRequest>({
+      query: (body) => ({
+        url: "/auth/me",
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Auth"],
+    }),
+
+    changePassword: builder.mutation<ApiSuccessResponse<{ changed: boolean }>, ChangePasswordRequest>({
+      query: (body) => ({
+        url: "/auth/change-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    forgotPassword: builder.mutation<ApiSuccessResponse<{ message: string }>, ForgotPasswordRequest>({
+      query: (body) => ({
+        url: "/auth/forgot-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    resetPassword: builder.mutation<ApiSuccessResponse<{ reset: boolean }>, ResetPasswordRequest>({
+      query: (body) => ({
+        url: "/auth/reset-password",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 });
 
-export const { useLoginMutation, useRegisterMutation, useGetMeQuery, useLazyGetMeQuery } =
-  authApi;
+export const {
+  useLoginMutation,
+  useRegisterMutation,
+  useGetMeQuery,
+  useLazyGetMeQuery,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+} = authApi;

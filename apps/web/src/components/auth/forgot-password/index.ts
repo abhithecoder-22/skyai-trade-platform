@@ -1,0 +1,1 @@
+export { ForgotPasswordPageContent } from "./ForgotPasswordPageContent";
