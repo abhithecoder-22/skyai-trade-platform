@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCreateProductMutation, useUpdateProductMutation, getErrorMessage } from "@/services";
 import { PRODUCT_CATEGORIES } from "@/utils";
 import { Button, InputField } from "@/components/auth/shared";
+import { HsCodeLookup } from "./HsCodeLookup";
 import type { Product } from "@/models";
 
 interface ProductFormProps {
@@ -109,13 +110,7 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
           onChange={set("originCountry")}
           placeholder="US"
         />
-        <InputField
-          label="HS code (optional)"
-          name="hsCode"
-          value={form.hsCode}
-          onChange={set("hsCode")}
-          placeholder="0901.11"
-        />
+        <HsCodeLookup value={form.hsCode} onChange={(hsCode) => setForm((f) => ({ ...f, hsCode }))} />
       </div>
 
       <div className="grid grid-cols-2 gap-4">

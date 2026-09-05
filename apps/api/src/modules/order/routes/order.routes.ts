@@ -39,3 +39,11 @@ orderRoutes.patch(
   ValidateUtil.request({ params: orderIdParamSchema, body: shipOrderSchema }),
   AsyncHandlerUtil.wrap(orderController.ship)
 );
+
+orderRoutes.patch(
+  "/:id/deliver",
+  AuthMiddleware.authenticate,
+  AuthMiddleware.requireRole("BUYER"),
+  ValidateUtil.request({ params: orderIdParamSchema }),
+  AsyncHandlerUtil.wrap(orderController.markDelivered)
+);

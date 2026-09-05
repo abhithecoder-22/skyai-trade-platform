@@ -4,4 +4,5 @@ export {
   useGetOrderByIdQuery,
   useCreateOrderMutation,
   useShipOrderMutation,
+  useConfirmDeliveryMutation,
 } from "./orderApi";

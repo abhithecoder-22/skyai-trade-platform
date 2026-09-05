@@ -7,12 +7,24 @@ import {
 import {
   OrderListQueryModel,
   OrderModel,
+  ShipmentInfoModel,
   ShippingAddressModel,
 } from "../model/order.model";
 
-type OrderRow = Awaited<ReturnType<typeof prisma.order.findFirstOrThrow>>;
+const withShipment = { include: { shipment: true } } as const;
+type OrderRow = Awaited<ReturnType<typeof prisma.order.findFirstOrThrow<typeof withShipment>>>;
 
 function toModel(row: OrderRow): OrderModel {
+  const shipment: ShipmentInfoModel | undefined = row.shipment
+    ? {
+        carrier: row.shipment.carrier,
+        trackingNumber: row.shipment.trackingNumber,
+        status: row.shipment.status,
+        shippedAt: row.shipment.shippedAt ? row.shipment.shippedAt.toISOString() : null,
+        deliveredAt: row.shipment.deliveredAt ? row.shipment.deliveredAt.toISOString() : null,
+      }
+    : undefined;
+
   return {
     id: row.id,
     buyerId: row.buyerId,
@@ -27,6 +39,7 @@ function toModel(row: OrderRow): OrderModel {
     isInternational: row.isInternational,
     shippingAddress: row.shippingAddress as unknown as ShippingAddressModel,
     complianceResult: row.complianceResult as unknown as ComplianceCheckResultModel,
+    shipment,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -61,7 +74,7 @@ export class OrderRepository {
     };
 
     const [rows, total] = await Promise.all([
-      prisma.order.findMany({ where, skip, take: limit, orderBy: { createdAt: "desc" } }),
+      prisma.order.findMany({ where, skip, take: limit, orderBy: { createdAt: "desc" }, ...withShipment }),
       prisma.order.count({ where }),
     ]);
 
@@ -69,7 +82,7 @@ export class OrderRepository {
   }
 
   async findById(id: string): Promise<OrderModel | null> {
-    const row = await prisma.order.findUnique({ where: { id } });
+    const row = await prisma.order.findUnique({ where: { id }, ...withShipment });
     return row ? toModel(row) : null;
   }
 
@@ -89,6 +102,7 @@ export class OrderRepository {
         shippingAddress: data.shippingAddress as unknown as Prisma.InputJsonValue,
         complianceResult: data.complianceResult as unknown as Prisma.InputJsonValue,
       },
+      ...withShipment,
     });
     return toModel(row);
   }
@@ -96,7 +110,7 @@ export class OrderRepository {
   async markPaid(id: string): Promise<OrderModel | null> {
     const existing = await prisma.order.findUnique({ where: { id } });
     if (!existing) return null;
-    const row = await prisma.order.update({ where: { id }, data: { status: "PAID" } });
+    const row = await prisma.order.update({ where: { id }, data: { status: "PAID" }, ...withShipment });
     return toModel(row);
   }
 
@@ -104,14 +118,26 @@ export class OrderRepository {
     const existing = await prisma.order.findUnique({ where: { id } });
     if (!existing) return null;
 
-    const row = await prisma.order.update({ where: { id }, data: { status: "SHIPPED" } });
-
     await prisma.shipment.upsert({
       where: { orderId: id },
       create: { orderId: id, carrier, trackingNumber, status: "IN_TRANSIT", shippedAt: new Date() },
       update: { carrier, trackingNumber, status: "IN_TRANSIT", shippedAt: new Date() },
     });
 
+    const row = await prisma.order.update({ where: { id }, data: { status: "SHIPPED" }, ...withShipment });
+    return toModel(row);
+  }
+
+  async markDelivered(id: string): Promise<OrderModel | null> {
+    const existing = await prisma.order.findUnique({ where: { id } });
+    if (!existing) return null;
+
+    await prisma.shipment.updateMany({
+      where: { orderId: id },
+      data: { status: "DELIVERED", deliveredAt: new Date() },
+    });
+
+    const row = await prisma.order.update({ where: { id }, data: { status: "DELIVERED" }, ...withShipment });
     return toModel(row);
   }
 }

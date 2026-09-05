@@ -7,9 +7,10 @@ const REVENUE_STATUSES = ["PAID", "SHIPPED", "DELIVERED"] as const;
 export class AdminRepository {
   async findUsers(query: AdminListQueryModel): Promise<{ items: AdminUserModel[]; total: number }> {
     const { limit, skip } = PaginationUtil.parse(query);
+    const where = query.role ? { role: query.role } : {};
     const [rows, total] = await Promise.all([
-      prisma.user.findMany({ skip, take: limit, orderBy: { createdAt: "desc" } }),
-      prisma.user.count(),
+      prisma.user.findMany({ where, skip, take: limit, orderBy: { createdAt: "desc" } }),
+      prisma.user.count({ where }),
     ]);
     return {
       items: rows.map((u) => ({

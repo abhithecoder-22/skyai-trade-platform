@@ -34,4 +34,5 @@ export interface UpdateProductStatusInputModel {
 export interface AdminListQueryModel {
   page?: number;
   limit?: number;
+  role?: "BUYER" | "SELLER" | "ADMIN";
 }

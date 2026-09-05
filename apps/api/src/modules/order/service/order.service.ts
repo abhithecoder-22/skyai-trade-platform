@@ -101,4 +101,24 @@ export class OrderService {
     if (!order) throw new AppError("NOT_FOUND", `Order with id '${id}' not found`, 404);
     return order;
   }
+
+  async markDelivered(id: string, buyerId: string): Promise<OrderModel> {
+    const existing = await this.orderRepository.findById(id);
+    if (!existing) throw new AppError("NOT_FOUND", `Order with id '${id}' not found`, 404);
+
+    if (existing.buyerId !== buyerId) {
+      throw new AppError("FORBIDDEN", "Only the buyer can confirm delivery of their own order", 403);
+    }
+    if (existing.status !== "SHIPPED") {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Order must be SHIPPED before it can be marked delivered (current: ${existing.status})`,
+        422
+      );
+    }
+
+    const order = await this.orderRepository.markDelivered(id);
+    if (!order) throw new AppError("NOT_FOUND", `Order with id '${id}' not found`, 404);
+    return order;
+  }
 }

@@ -9,7 +9,10 @@ export const adminApi = baseApi.injectEndpoints({
       providesTags: ["Admin"],
     }),
 
-    getAdminUsers: builder.query<AdminUserListResponse, { page?: number; limit?: number } | void>({
+    getAdminUsers: builder.query<
+      AdminUserListResponse,
+      { page?: number; limit?: number; role?: "BUYER" | "SELLER" | "ADMIN" } | void
+    >({
       query: (params) => ({ url: "/admin/users", params: params ?? {} }),
       providesTags: ["Admin"],
     }),

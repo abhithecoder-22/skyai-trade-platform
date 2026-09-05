@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TokenUtil } from "@/utils";
-import { useCreateOrderMutation, getErrorMessage } from "@/services";
+import { useCreateOrderMutation, useCheckComplianceMutation, getErrorMessage } from "@/services";
 import { Button, InputField } from "@/components/auth/shared";
 
-export function BuyNowForm({ productId }: { productId: string }) {
+interface BuyNowFormProps {
+  productId: string;
+  originCountry: string;
+  hsCode?: string;
+}
+
+export function BuyNowForm({ productId, originCountry, hsCode }: BuyNowFormProps) {
   const router = useRouter();
   const [createOrder, { isLoading }] = useCreateOrderMutation();
+  const [checkCompliance, { data: complianceData, isLoading: checkingCompliance }] = useCheckComplianceMutation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -23,6 +30,21 @@ export function BuyNowForm({ productId }: { productId: string }) {
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  // Order Compliance preview: run as soon as a valid destination country is
+  // entered, so the buyer sees the compliance result *before* confirming the
+  // order, not only after it's created.
+  useEffect(() => {
+    const destination = form.country.trim().toUpperCase();
+    if (destination.length !== 2) return;
+    const timer = setTimeout(() => {
+      checkCompliance({ hsCode, originCountry, destinationCountry: destination });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [form.country, hsCode, originCountry, checkCompliance]);
+
+  const compliance = complianceData?.data;
+  const isBlocked = compliance ? !compliance.allowed : false;
 
   const handleClick = () => {
     if (!TokenUtil.exists()) {
@@ -79,11 +101,31 @@ export function BuyNowForm({ productId }: { productId: string }) {
         <InputField label="Country (ISO 2-letter)" name="country" required maxLength={2} value={form.country} onChange={set("country")} placeholder="US" />
       </div>
 
+      {checkingCompliance && <p className="text-xs text-slate-400">Checking trade compliance for this destination…</p>}
+
+      {compliance && !compliance.allowed && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="font-semibold">This destination is restricted</p>
+          <p className="mt-0.5">{compliance.restrictedReason}</p>
+        </div>
+      )}
+
+      {compliance && compliance.allowed && compliance.warnings.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          <p className="font-semibold">Compliance notes</p>
+          <ul className="mt-0.5 space-y-0.5">
+            {compliance.warnings.map((w) => (
+              <li key={w}>• {w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="flex justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
           Cancel
         </Button>
-        <Button type="submit" loading={isLoading}>
+        <Button type="submit" loading={isLoading} disabled={isBlocked}>
           Place order
         </Button>
       </div>

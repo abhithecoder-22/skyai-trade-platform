@@ -14,15 +14,20 @@ import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard, Paginat
 
 const PAGE_SIZE = 10;
 
+const ORDER_STATUSES = ["PENDING", "COMPLIANCE_HOLD", "PAID", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"] as const;
+const USER_ROLES = ["BUYER", "SELLER", "ADMIN"] as const;
+
 export function AdminDashboardContent() {
   const { user, isLoading: authLoading } = useAuth("ADMIN");
   const [usersPage, setUsersPage] = useState(1);
   const [productsPage, setProductsPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(1);
+  const [roleFilter, setRoleFilter] = useState<"" | (typeof USER_ROLES)[number]>("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState<"" | (typeof ORDER_STATUSES)[number]>("");
 
   const { data: statsData, isLoading: statsLoading } = useGetAdminStatsQuery(undefined, { skip: !user });
   const { data: usersData, isLoading: usersLoading } = useGetAdminUsersQuery(
-    { page: usersPage, limit: PAGE_SIZE },
+    { page: usersPage, limit: PAGE_SIZE, role: roleFilter || undefined },
     { skip: !user }
   );
   const { data: productsData, isLoading: productsLoading } = useGetAdminProductsQuery(
@@ -30,7 +35,7 @@ export function AdminDashboardContent() {
     { skip: !user }
   );
   const { data: ordersData, isLoading: ordersLoading } = useGetOrdersQuery(
-    { page: ordersPage, limit: PAGE_SIZE },
+    { page: ordersPage, limit: PAGE_SIZE, status: orderStatusFilter || undefined },
     { skip: !user }
   );
   const [updateUserStatus] = useUpdateUserStatusMutation();
@@ -64,7 +69,24 @@ export function AdminDashboardContent() {
       </div>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-base font-semibold text-slate-900">Orders</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">Orders</h2>
+          <select
+            value={orderStatusFilter}
+            onChange={(e) => {
+              setOrderStatusFilter(e.target.value as typeof orderStatusFilter);
+              setOrdersPage(1);
+            }}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="">All statuses</option>
+            {ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
         {ordersLoading ? (
           <LoadingRows />
         ) : orders.length === 0 ? (
@@ -103,7 +125,24 @@ export function AdminDashboardContent() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-base font-semibold text-slate-900">Users</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">Users</h2>
+          <select
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value as typeof roleFilter);
+              setUsersPage(1);
+            }}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand-500"
+          >
+            <option value="">All roles</option>
+            {USER_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
         {usersLoading ? (
           <LoadingRows />
         ) : users.length === 0 ? (

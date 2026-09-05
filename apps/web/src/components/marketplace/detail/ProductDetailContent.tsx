@@ -81,7 +81,7 @@ export function ProductDetailContent({ productId }: { productId: string }) {
             )}
           </dl>
 
-          <BuyNowForm productId={product.id} />
+          <BuyNowForm productId={product.id} originCountry={product.originCountry} hsCode={product.hsCode} />
         </div>
       </div>
     </div>

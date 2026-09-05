@@ -3,6 +3,7 @@ import { z } from "zod";
 export const adminListQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
+  role: z.enum(["BUYER", "SELLER", "ADMIN"]).optional(),
 });
 
 export const updateUserStatusSchema = z.object({

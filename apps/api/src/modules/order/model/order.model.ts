@@ -18,6 +18,14 @@ export interface ShippingAddressModel {
   country: string;
 }
 
+export interface ShipmentInfoModel {
+  carrier: string;
+  trackingNumber: string | null;
+  status: "PENDING" | "IN_TRANSIT" | "DELIVERED";
+  shippedAt: string | null;
+  deliveredAt: string | null;
+}
+
 export interface OrderModel {
   id: string;
   buyerId: string;
@@ -32,6 +40,7 @@ export interface OrderModel {
   isInternational: boolean;
   shippingAddress: ShippingAddressModel;
   complianceResult: ComplianceCheckResultModel;
+  shipment?: ShipmentInfoModel;
   createdAt: string;
   updatedAt: string;
 }

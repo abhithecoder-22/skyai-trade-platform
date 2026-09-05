@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
-import { useGetOrderByIdQuery } from "@/services";
+import { useGetOrderByIdQuery, useConfirmDeliveryMutation, getErrorMessage } from "@/services";
 import { StatusBadge } from "@/components/dashboard/shared";
 import { Button } from "@/components/auth/shared";
 import { ShipOrderForm } from "@/components/dashboard/seller/ShipOrderForm";
@@ -14,6 +14,17 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
   const { user, isLoading: authLoading } = useAuth();
   const { data, isLoading, refetch } = useGetOrderByIdQuery(orderId, { skip: !user });
   const [showShipForm, setShowShipForm] = useState(false);
+  const [confirmDelivery, { isLoading: confirmingDelivery }] = useConfirmDeliveryMutation();
+  const [deliveryError, setDeliveryError] = useState("");
+
+  const handleConfirmDelivery = async () => {
+    setDeliveryError("");
+    try {
+      await confirmDelivery(orderId).unwrap();
+    } catch (err) {
+      setDeliveryError(getErrorMessage(err));
+    }
+  };
 
   if (authLoading || !user || isLoading) {
     return <div className="mx-auto max-w-3xl px-6 py-12 text-sm text-slate-400">Loading order…</div>;
@@ -102,6 +113,43 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
           </address>
         </div>
       </div>
+
+      {order.shipment && (
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-sm font-semibold text-slate-900">Shipment tracking</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-slate-500">Carrier</dt>
+              <dd className="font-medium text-slate-900">{order.shipment.carrier}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Tracking number</dt>
+              <dd className="font-medium text-slate-900">{order.shipment.trackingNumber ?? "—"}</dd>
+            </div>
+            {order.shipment.shippedAt && (
+              <div>
+                <dt className="text-slate-500">Shipped</dt>
+                <dd className="text-slate-900">{new Date(order.shipment.shippedAt).toLocaleDateString()}</dd>
+              </div>
+            )}
+            {order.shipment.deliveredAt && (
+              <div>
+                <dt className="text-slate-500">Delivered</dt>
+                <dd className="text-slate-900">{new Date(order.shipment.deliveredAt).toLocaleDateString()}</dd>
+              </div>
+            )}
+          </dl>
+
+          {isBuyer && order.status === "SHIPPED" && (
+            <div className="mt-4">
+              {deliveryError && <p className="mb-2 text-xs text-red-600">{deliveryError}</p>}
+              <Button variant="secondary" className="h-9 px-3" loading={confirmingDelivery} onClick={handleConfirmDelivery}>
+                Confirm delivery
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       {isBuyer && order.status === "PENDING" && order.complianceResult.allowed && (
         <div className="mt-6 max-w-xs">

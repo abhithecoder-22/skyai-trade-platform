@@ -31,4 +31,10 @@ export class OrderController {
     const order = await this.orderService.ship(req.params.id, input);
     return ResponseUtil.success(res, order);
   };
+
+  markDelivered = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const buyerId = req.user?.id ?? "";
+    const order = await this.orderService.markDelivered(req.params.id, buyerId);
+    return ResponseUtil.success(res, order);
+  };
 }

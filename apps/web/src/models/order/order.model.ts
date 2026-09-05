@@ -25,6 +25,14 @@ export interface ComplianceResult {
   restrictedReason: string | null;
 }
 
+export interface ShipmentInfo {
+  carrier: string;
+  trackingNumber: string | null;
+  status: "PENDING" | "IN_TRANSIT" | "DELIVERED";
+  shippedAt: string | null;
+  deliveredAt: string | null;
+}
+
 export interface Order {
   id: string;
   buyerId: string;
@@ -39,6 +47,7 @@ export interface Order {
   isInternational: boolean;
   shippingAddress: ShippingAddress;
   complianceResult: ComplianceResult;
+  shipment?: ShipmentInfo;
   createdAt: string;
   updatedAt: string;
 }

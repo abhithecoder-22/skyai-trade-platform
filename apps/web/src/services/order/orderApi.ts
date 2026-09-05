@@ -42,6 +42,17 @@ export const orderApi = baseApi.injectEndpoints({
         { type: "Order", id: "LIST" },
       ],
     }),
+
+    confirmDelivery: builder.mutation<OrderDetailResponse, string>({
+      query: (id) => ({
+        url: `/orders/${id}/deliver`,
+        method: "PATCH",
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Order", id },
+        { type: "Order", id: "LIST" },
+      ],
+    }),
   }),
 });
 
@@ -50,6 +61,7 @@ export const {
   useGetOrderByIdQuery,
   useCreateOrderMutation,
   useShipOrderMutation,
+  useConfirmDeliveryMutation,
 } = orderApi;
 
 export type { Order };

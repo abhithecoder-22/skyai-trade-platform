@@ -35,6 +35,7 @@ function makeServices(opts: {
     findById: vi.fn(),
     markPaid: vi.fn(),
     markShipped: vi.fn(),
+    markDelivered: vi.fn(),
     findMany: vi.fn(),
   } as unknown as OrderRepository;
 
@@ -212,5 +213,62 @@ describe("OrderService.ship", () => {
 
     expect(result.status).toBe("SHIPPED");
     expect(orderRepository.markShipped).toHaveBeenCalledWith("order-1", "T1", "DHL");
+  });
+});
+
+describe("OrderService.markDelivered", () => {
+  let orderRepository: OrderRepository;
+  let productRepository: ProductRepository;
+  let complianceService: ComplianceService;
+  let service: OrderService;
+
+  beforeEach(() => {
+    ({ orderRepository, productRepository, complianceService } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService);
+  });
+
+  function shippedOrderFixture(overrides: Partial<OrderModel>): OrderModel {
+    return {
+      id: "order-1",
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      productId: "product-1",
+      quantity: 1,
+      unitPrice: 50,
+      shippingCost: 10,
+      totalAmount: 60,
+      currency: "USD",
+      status: "SHIPPED",
+      isInternational: false,
+      shippingAddress: VALID_INPUT.shippingAddress,
+      complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...overrides,
+    };
+  }
+
+  it("refuses to let anyone but the buyer confirm delivery", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderFixture({}));
+
+    await expect(service.markDelivered("order-1", "someone-else")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(orderRepository.markDelivered).not.toHaveBeenCalled();
+  });
+
+  it("refuses to mark an order delivered before it's shipped", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderFixture({ status: "PAID" }));
+
+    await expect(service.markDelivered("order-1", "buyer-1")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(orderRepository.markDelivered).not.toHaveBeenCalled();
+  });
+
+  it("lets the buyer confirm delivery of their own shipped order", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderFixture({}));
+    orderRepository.markDelivered = vi.fn().mockResolvedValue(shippedOrderFixture({ status: "DELIVERED" }));
+
+    const result = await service.markDelivered("order-1", "buyer-1");
+
+    expect(result.status).toBe("DELIVERED");
+    expect(orderRepository.markDelivered).toHaveBeenCalledWith("order-1");
   });
 });
