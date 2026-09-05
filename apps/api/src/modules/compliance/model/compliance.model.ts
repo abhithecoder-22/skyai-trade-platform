@@ -1,5 +1,5 @@
 export interface ComplianceCheckInputModel {
-  hsCode: string;
+  hsCode?: string;
   originCountry: string;
   destinationCountry: string;
 }

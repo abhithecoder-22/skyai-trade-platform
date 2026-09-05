@@ -16,7 +16,8 @@ export class OrderController {
 
   list = async (req: AuthRequest, res: Response): Promise<Response> => {
     const query = req.query as unknown as OrderListQueryModel;
-    const { items, meta } = await this.orderService.list(query);
+    const scope = { userId: req.user?.id ?? "", role: req.user?.role ?? "BUYER" };
+    const { items, meta } = await this.orderService.list(query, scope);
     return ResponseUtil.paginated(res, items, meta);
   };
 

@@ -1,6 +1,13 @@
-import { ComplianceCheckResultModel } from "../compliance/model/compliance.model";
+import { ComplianceCheckResultModel } from "../../compliance/model/compliance.model";
 
-export type OrderStatusModel = "PENDING" | "PAID" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "REFUNDED";
+export type OrderStatusModel =
+  | "PENDING"
+  | "COMPLIANCE_HOLD"
+  | "PAID"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REFUNDED";
 
 export interface ShippingAddressModel {
   fullName: string;
@@ -22,6 +29,7 @@ export interface OrderModel {
   totalAmount: number;
   currency: string;
   status: OrderStatusModel;
+  isInternational: boolean;
   shippingAddress: ShippingAddressModel;
   complianceResult: ComplianceCheckResultModel;
   createdAt: string;

@@ -1,27 +1,68 @@
+import { prisma } from "@skyai/database";
 import { PaginationUtil } from "../../../core/utils";
 import { AdminListQueryModel, AdminStatsModel, AdminUserModel } from "../model/admin.model";
 
+const REVENUE_STATUSES = ["PAID", "SHIPPED", "DELIVERED"] as const;
+
 export class AdminRepository {
   async findUsers(query: AdminListQueryModel): Promise<{ items: AdminUserModel[]; total: number }> {
-    const { page, limit } = PaginationUtil.parse(query);
-    void page;
-    void limit;
-    return { items: [], total: 0 };
+    const { limit, skip } = PaginationUtil.parse(query);
+    const [rows, total] = await Promise.all([
+      prisma.user.findMany({ skip, take: limit, orderBy: { createdAt: "desc" } }),
+      prisma.user.count(),
+    ]);
+    return {
+      items: rows.map((u) => ({
+        id: u.id,
+        email: u.email,
+        fullName: u.fullName,
+        role: u.role,
+        status: u.status,
+      })),
+      total,
+    };
   }
 
   async getStats(): Promise<AdminStatsModel> {
-    return { totalUsers: 0, totalProducts: 0, totalOrders: 0, totalRevenue: 0 };
+    const [totalUsers, totalProducts, totalOrders, revenue] = await Promise.all([
+      prisma.user.count(),
+      prisma.product.count(),
+      prisma.order.count(),
+      prisma.order.aggregate({
+        _sum: { totalAmount: true },
+        where: { status: { in: [...REVENUE_STATUSES] } },
+      }),
+    ]);
+
+    return {
+      totalUsers,
+      totalProducts,
+      totalOrders,
+      totalRevenue: Number(revenue._sum.totalAmount ?? 0),
+    };
   }
 
   async updateUserStatus(id: string, status: string): Promise<AdminUserModel | null> {
-    void id;
-    void status;
-    return null;
+    try {
+      const user = await prisma.user.update({
+        where: { id },
+        data: { status: status as "ACTIVE" | "INACTIVE" | "SUSPENDED" },
+      });
+      return { id: user.id, email: user.email, fullName: user.fullName, role: user.role, status: user.status };
+    } catch {
+      return null;
+    }
   }
 
   async updateProductStatus(id: string, status: string): Promise<boolean> {
-    void id;
-    void status;
-    return true;
+    try {
+      await prisma.product.update({
+        where: { id },
+        data: { status: status as "ACTIVE" | "INACTIVE" | "REJECTED" },
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

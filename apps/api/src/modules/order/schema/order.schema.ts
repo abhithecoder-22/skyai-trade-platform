@@ -27,7 +27,9 @@ export const orderIdParamSchema = z.object({
 export const orderListQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
-  status: z.enum(["PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"]).optional(),
+  status: z
+    .enum(["PENDING", "COMPLIANCE_HOLD", "PAID", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"])
+    .optional(),
 });
 
 export type CreateOrderSchema = z.infer<typeof createOrderSchema>;
