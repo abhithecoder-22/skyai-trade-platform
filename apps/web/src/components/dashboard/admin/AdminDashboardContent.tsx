@@ -11,6 +11,8 @@ import {
   useUpdateProductStatusMutation,
 } from "@/services";
 import { DashboardShell, StatusBadge, EmptyState, LoadingRows, StatCard, Pagination } from "@/components/dashboard/shared";
+import { HsCodesManager } from "./HsCodesManager";
+import { RestrictedCountriesManager } from "./RestrictedCountriesManager";
 
 const PAGE_SIZE = 10;
 
@@ -248,6 +250,9 @@ export function AdminDashboardContent() {
           </div>
         )}
       </section>
+
+      <RestrictedCountriesManager />
+      <HsCodesManager />
     </DashboardShell>
   );
 }

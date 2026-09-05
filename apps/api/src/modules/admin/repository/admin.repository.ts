@@ -1,6 +1,17 @@
 import { prisma } from "@skyai/database";
 import { PaginationUtil } from "../../../core/utils";
-import { AdminListQueryModel, AdminProductModel, AdminStatsModel, AdminUserModel } from "../model/admin.model";
+import {
+  AdminHsCodeModel,
+  AdminListQueryModel,
+  AdminProductModel,
+  AdminRestrictedCountryModel,
+  AdminStatsModel,
+  AdminUserModel,
+  CreateHsCodeInputModel,
+  CreateRestrictedCountryInputModel,
+  UpdateHsCodeInputModel,
+  UpdateRestrictedCountryInputModel,
+} from "../model/admin.model";
 
 const REVENUE_STATUSES = ["PAID", "SHIPPED", "DELIVERED"] as const;
 
@@ -81,6 +92,93 @@ export class AdminRepository {
         where: { id },
         data: { status: status as "ACTIVE" | "INACTIVE" | "REJECTED" },
       });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ─── HS codes ──────────────────────────────────────────
+  async findHsCodes(query: AdminListQueryModel): Promise<{ items: AdminHsCodeModel[]; total: number }> {
+    const { limit, skip } = PaginationUtil.parse(query);
+    const [rows, total] = await Promise.all([
+      prisma.hsCode.findMany({ skip, take: limit, orderBy: { code: "asc" } }),
+      prisma.hsCode.count(),
+    ]);
+    return { items: rows, total };
+  }
+
+  async createHsCode(data: CreateHsCodeInputModel): Promise<AdminHsCodeModel> {
+    return prisma.hsCode.create({
+      data: { code: data.code, description: data.description, chapter: data.chapter, requiresLicense: data.requiresLicense ?? false },
+    });
+  }
+
+  async updateHsCode(id: string, data: UpdateHsCodeInputModel): Promise<AdminHsCodeModel | null> {
+    try {
+      return await prisma.hsCode.update({ where: { id }, data });
+    } catch {
+      return null;
+    }
+  }
+
+  async deleteHsCode(id: string): Promise<boolean> {
+    try {
+      await prisma.hsCode.delete({ where: { id } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ─── Restricted countries ───────────────────────────────
+  async findRestrictedCountries(
+    query: AdminListQueryModel
+  ): Promise<{ items: AdminRestrictedCountryModel[]; total: number }> {
+    const { limit, skip } = PaginationUtil.parse(query);
+    const [rows, total] = await Promise.all([
+      prisma.restrictedCountry.findMany({ skip, take: limit, orderBy: { countryCode: "asc" } }),
+      prisma.restrictedCountry.count(),
+    ]);
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        countryCode: r.countryCode,
+        hsCodePattern: r.hsCodePattern ?? undefined,
+        reason: r.reason,
+        isActive: r.isActive,
+      })),
+      total,
+    };
+  }
+
+  async createRestrictedCountry(data: CreateRestrictedCountryInputModel): Promise<AdminRestrictedCountryModel> {
+    const row = await prisma.restrictedCountry.create({
+      data: {
+        countryCode: data.countryCode,
+        hsCodePattern: data.hsCodePattern,
+        reason: data.reason,
+        isActive: data.isActive ?? true,
+      },
+    });
+    return { id: row.id, countryCode: row.countryCode, hsCodePattern: row.hsCodePattern ?? undefined, reason: row.reason, isActive: row.isActive };
+  }
+
+  async updateRestrictedCountry(
+    id: string,
+    data: UpdateRestrictedCountryInputModel
+  ): Promise<AdminRestrictedCountryModel | null> {
+    try {
+      const row = await prisma.restrictedCountry.update({ where: { id }, data });
+      return { id: row.id, countryCode: row.countryCode, hsCodePattern: row.hsCodePattern ?? undefined, reason: row.reason, isActive: row.isActive };
+    } catch {
+      return null;
+    }
+  }
+
+  async deleteRestrictedCountry(id: string): Promise<boolean> {
+    try {
+      await prisma.restrictedCountry.delete({ where: { id } });
       return true;
     } catch {
       return false;

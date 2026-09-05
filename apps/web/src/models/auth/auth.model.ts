@@ -7,6 +7,7 @@ export interface AuthUser {
   role: UserRole;
   companyName?: string;
   country?: string;
+  emailVerified: boolean;
 }
 
 export interface LoginRequest {
@@ -48,6 +49,14 @@ export interface ForgotPasswordRequest {
 export interface ResetPasswordRequest {
   token: string;
   newPassword: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+}
+
+export interface ResendVerificationRequest {
+  email: string;
 }
 
 export interface AuthFormErrors {

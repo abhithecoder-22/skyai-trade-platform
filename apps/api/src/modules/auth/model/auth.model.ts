@@ -5,6 +5,7 @@ export interface AuthUserModel {
   role: "BUYER" | "SELLER" | "ADMIN";
   companyName?: string;
   country?: string;
+  emailVerified: boolean;
 }
 
 /** Internal repository-layer representation — includes the password hash.
@@ -55,4 +56,12 @@ export interface ForgotPasswordInputModel {
 export interface ResetPasswordInputModel {
   token: string;
   newPassword: string;
+}
+
+export interface VerifyEmailInputModel {
+  token: string;
+}
+
+export interface ResendVerificationInputModel {
+  email: string;
 }

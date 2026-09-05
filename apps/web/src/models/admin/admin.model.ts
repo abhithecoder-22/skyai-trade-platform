@@ -25,6 +25,42 @@ export interface AdminProduct {
   status: string;
 }
 
+export interface AdminHsCode {
+  id: string;
+  code: string;
+  description: string;
+  chapter: string;
+  requiresLicense: boolean;
+}
+
+export interface CreateHsCodeRequest {
+  code: string;
+  description: string;
+  chapter: string;
+  requiresLicense?: boolean;
+}
+
+export type UpdateHsCodeRequest = Partial<CreateHsCodeRequest>;
+
+export interface AdminRestrictedCountry {
+  id: string;
+  countryCode: string;
+  hsCodePattern?: string;
+  reason: string;
+  isActive: boolean;
+}
+
+export interface CreateRestrictedCountryRequest {
+  countryCode: string;
+  hsCodePattern?: string;
+  reason: string;
+  isActive?: boolean;
+}
+
+export type UpdateRestrictedCountryRequest = Partial<CreateRestrictedCountryRequest>;
+
 export type AdminStatsResponse = ApiSuccessResponse<AdminStats>;
 export type AdminUserListResponse = ApiPaginatedResponse<AdminUser>;
 export type AdminProductListResponse = ApiPaginatedResponse<AdminProduct>;
+export type AdminHsCodeListResponse = ApiPaginatedResponse<AdminHsCode>;
+export type AdminRestrictedCountryListResponse = ApiPaginatedResponse<AdminRestrictedCountry>;

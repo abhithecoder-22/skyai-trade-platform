@@ -13,8 +13,17 @@ function makeRepo(overrides: Partial<AuthRepository> = {}): AuthRepository {
     setResetToken: vi.fn(),
     findByResetTokenHash: vi.fn().mockResolvedValue(null),
     clearResetToken: vi.fn(),
+    setVerificationToken: vi.fn(),
+    findByVerificationTokenHash: vi.fn().mockResolvedValue(null),
+    markEmailVerified: vi.fn(),
     ...overrides,
   } as unknown as AuthRepository;
+}
+
+// Give the fire-and-forget verification email (triggered by register()) a
+// moment to settle before each test's assertions/mocks are torn down.
+async function flushMicrotasks() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("AuthService.register", () => {
@@ -49,6 +58,7 @@ describe("AuthService.register", () => {
     const service = new AuthService(repo);
 
     await service.register({ email: "new@b.com", password: "Passw0rd!", fullName: "New", role: "SELLER" });
+    await flushMicrotasks();
 
     const createCall = (repo.create as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(createCall.passwordHash).not.toBe("Passw0rd!");
@@ -68,8 +78,24 @@ describe("AuthService.register", () => {
     const service = new AuthService(repo);
 
     const result = await service.register({ email: "new@b.com", password: "Passw0rd!", fullName: "New", role: "SELLER" });
+    await flushMicrotasks();
 
     expect(result).not.toHaveProperty("passwordHash");
+  });
+
+  it("sends a verification email with a hashed, expiring token on successful registration", async () => {
+    const repo = makeRepo({
+      create: vi.fn().mockResolvedValue({ id: "u1", email: "new@b.com", fullName: "New", role: "SELLER", passwordHash: "x" }),
+    });
+    const service = new AuthService(repo);
+
+    await service.register({ email: "new@b.com", password: "Passw0rd!", fullName: "New", role: "SELLER" });
+    await flushMicrotasks();
+
+    expect(repo.setVerificationToken).toHaveBeenCalledWith("u1", expect.any(String), expect.any(Date));
+    const [, storedHash, expiresAt] = (repo.setVerificationToken as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(storedHash).toHaveLength(64); // sha256 hex digest, not the raw token
+    expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 });
 
@@ -185,5 +211,57 @@ describe("AuthService.forgotPassword / resetPassword", () => {
 
     expect(repo.updatePasswordHash).toHaveBeenCalledWith("u1", expect.any(String));
     expect(repo.clearResetToken).toHaveBeenCalledWith("u1");
+  });
+});
+
+describe("AuthService.verifyEmail / resendVerification", () => {
+  it("rejects an invalid or expired verification token", async () => {
+    const repo = makeRepo({ findByVerificationTokenHash: vi.fn().mockResolvedValue(null) });
+    const service = new AuthService(repo);
+
+    await expect(service.verifyEmail({ token: "garbage" })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(repo.markEmailVerified).not.toHaveBeenCalled();
+  });
+
+  it("marks the account verified on a valid token", async () => {
+    const repo = makeRepo({
+      findByVerificationTokenHash: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash: "x" }),
+    });
+    const service = new AuthService(repo);
+
+    await service.verifyEmail({ token: "valid-raw-token" });
+
+    expect(repo.markEmailVerified).toHaveBeenCalledWith("u1");
+  });
+
+  it("does nothing for an unregistered email — no user enumeration", async () => {
+    const repo = makeRepo({ findByEmail: vi.fn().mockResolvedValue(null) });
+    const service = new AuthService(repo);
+
+    await service.resendVerification({ email: "nobody@b.com" });
+
+    expect(repo.setVerificationToken).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for an already-verified account", async () => {
+    const repo = makeRepo({
+      findByEmail: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash: "x", emailVerified: true }),
+    });
+    const service = new AuthService(repo);
+
+    await service.resendVerification({ email: "a@b.com" });
+
+    expect(repo.setVerificationToken).not.toHaveBeenCalled();
+  });
+
+  it("sends a new verification token for an unverified, registered email", async () => {
+    const repo = makeRepo({
+      findByEmail: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash: "x", emailVerified: false }),
+    });
+    const service = new AuthService(repo);
+
+    await service.resendVerification({ email: "a@b.com" });
+
+    expect(repo.setVerificationToken).toHaveBeenCalledWith("u1", expect.any(String), expect.any(Date));
   });
 });

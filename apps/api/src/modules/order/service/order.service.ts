@@ -1,8 +1,12 @@
 import { AppError } from "../../../middleware/error-handler";
 import { PaginationUtil } from "../../../core/utils";
+import { config } from "../../../config";
 import { OrderRepository } from "../repository/order.repository";
 import { ProductRepository } from "../../product/repository/product.repository";
 import { ComplianceService } from "../../compliance/service/compliance.service";
+import { AuthRepository } from "../../auth/repository/auth.repository";
+import { MailerUtils } from "../../notification/utils/mailer.utils";
+import { EmailTemplates } from "../../notification/utils/emailTemplates.utils";
 import {
   CreateOrderInputModel,
   OrderListQueryModel,
@@ -23,7 +27,8 @@ export class OrderService {
   constructor(
     private readonly orderRepository: OrderRepository,
     private readonly productRepository: ProductRepository,
-    private readonly complianceService: ComplianceService
+    private readonly complianceService: ComplianceService,
+    private readonly authRepository: AuthRepository
   ) {}
 
   async list(query: OrderListQueryModel, scope: OrderScope) {
@@ -66,7 +71,7 @@ export class OrderService {
     const shippingCost = isInternational ? INTERNATIONAL_SHIPPING_COST : DOMESTIC_SHIPPING_COST;
     const totalAmount = unitPrice * input.quantity + shippingCost;
 
-    return this.orderRepository.create({
+    const order = await this.orderRepository.create({
       buyerId,
       sellerId: product.sellerId,
       productId: product.id,
@@ -80,6 +85,27 @@ export class OrderService {
       shippingAddress: input.shippingAddress,
       complianceResult,
     });
+
+    // Fire-and-forget: notifying the seller must never block/fail order creation.
+    void this.notifySellerOfNewOrder(order, product.title).catch((err) => {
+      console.error(`[order] Failed to notify seller for order ${order.id}:`, err);
+    });
+
+    return order;
+  }
+
+  private async notifySellerOfNewOrder(order: OrderModel, productTitle: string): Promise<void> {
+    const seller = await this.authRepository.findById(order.sellerId);
+    if (!seller) return;
+
+    const { subject, html } = EmailTemplates.newOrderForSeller({
+      productTitle,
+      quantity: order.quantity,
+      totalAmount: order.totalAmount,
+      currency: order.currency,
+      orderUrl: `${config.appUrl}/orders/${order.id}`,
+    });
+    await MailerUtils.send({ to: seller.email, subject, html });
   }
 
   async ship(id: string, input: ShipOrderInputModel): Promise<OrderModel> {

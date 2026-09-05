@@ -1,4 +1,14 @@
-import type { AdminProductListResponse, AdminStatsResponse, AdminUserListResponse } from "@/models/admin";
+import type {
+  AdminHsCodeListResponse,
+  AdminProductListResponse,
+  AdminRestrictedCountryListResponse,
+  AdminStatsResponse,
+  AdminUserListResponse,
+  CreateHsCodeRequest,
+  CreateRestrictedCountryRequest,
+  UpdateHsCodeRequest,
+  UpdateRestrictedCountryRequest,
+} from "@/models/admin";
 import type { ApiSuccessResponse } from "@/models/shared";
 import { baseApi } from "../shared/baseApi";
 
@@ -45,6 +55,54 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["Admin", { type: "Product", id: "LIST" }],
     }),
+
+    getAdminHsCodes: builder.query<AdminHsCodeListResponse, { page?: number; limit?: number } | void>({
+      query: (params) => ({ url: "/admin/hs-codes", params: params ?? {} }),
+      providesTags: ["Admin"],
+    }),
+
+    createHsCode: builder.mutation<ApiSuccessResponse<unknown>, CreateHsCodeRequest>({
+      query: (body) => ({ url: "/admin/hs-codes", method: "POST", body }),
+      invalidatesTags: ["Admin"],
+    }),
+
+    updateHsCode: builder.mutation<ApiSuccessResponse<unknown>, { id: string } & UpdateHsCodeRequest>({
+      query: ({ id, ...body }) => ({ url: `/admin/hs-codes/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Admin"],
+    }),
+
+    deleteHsCode: builder.mutation<ApiSuccessResponse<unknown>, string>({
+      query: (id) => ({
+        url: `/admin/hs-codes/${id}`,
+        method: "DELETE",
+        responseHandler: async (response) => (response.status === 204 ? { data: null } : response.json()),
+      }),
+      invalidatesTags: ["Admin"],
+    }),
+
+    getAdminRestrictedCountries: builder.query<AdminRestrictedCountryListResponse, { page?: number; limit?: number } | void>({
+      query: (params) => ({ url: "/admin/restricted-countries", params: params ?? {} }),
+      providesTags: ["Admin"],
+    }),
+
+    createRestrictedCountry: builder.mutation<ApiSuccessResponse<unknown>, CreateRestrictedCountryRequest>({
+      query: (body) => ({ url: "/admin/restricted-countries", method: "POST", body }),
+      invalidatesTags: ["Admin"],
+    }),
+
+    updateRestrictedCountry: builder.mutation<ApiSuccessResponse<unknown>, { id: string } & UpdateRestrictedCountryRequest>({
+      query: ({ id, ...body }) => ({ url: `/admin/restricted-countries/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Admin"],
+    }),
+
+    deleteRestrictedCountry: builder.mutation<ApiSuccessResponse<unknown>, string>({
+      query: (id) => ({
+        url: `/admin/restricted-countries/${id}`,
+        method: "DELETE",
+        responseHandler: async (response) => (response.status === 204 ? { data: null } : response.json()),
+      }),
+      invalidatesTags: ["Admin"],
+    }),
   }),
 });
 
@@ -54,4 +112,12 @@ export const {
   useGetAdminProductsQuery,
   useUpdateUserStatusMutation,
   useUpdateProductStatusMutation,
+  useGetAdminHsCodesQuery,
+  useCreateHsCodeMutation,
+  useUpdateHsCodeMutation,
+  useDeleteHsCodeMutation,
+  useGetAdminRestrictedCountriesQuery,
+  useCreateRestrictedCountryMutation,
+  useUpdateRestrictedCountryMutation,
+  useDeleteRestrictedCountryMutation,
 } = adminApi;

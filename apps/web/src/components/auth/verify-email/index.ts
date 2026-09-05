@@ -1,0 +1,1 @@
+export { VerifyEmailPageContent } from "./VerifyEmailPageContent";

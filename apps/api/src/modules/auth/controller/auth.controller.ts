@@ -7,8 +7,10 @@ import {
   ForgotPasswordInputModel,
   LoginInputModel,
   RegisterInputModel,
+  ResendVerificationInputModel,
   ResetPasswordInputModel,
   UpdateProfileInputModel,
+  VerifyEmailInputModel,
 } from "../model/auth.model";
 
 export class AuthController {
@@ -58,5 +60,19 @@ export class AuthController {
     const input = req.body as ResetPasswordInputModel;
     await this.authService.resetPassword(input);
     return ResponseUtil.success(res, { reset: true });
+  };
+
+  verifyEmail = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const input = req.body as VerifyEmailInputModel;
+    await this.authService.verifyEmail(input);
+    return ResponseUtil.success(res, { verified: true });
+  };
+
+  resendVerification = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const input = req.body as ResendVerificationInputModel;
+    await this.authService.resendVerification(input);
+    return ResponseUtil.success(res, {
+      message: "If that email is registered and not yet verified, a new verification link has been sent.",
+    });
   };
 }

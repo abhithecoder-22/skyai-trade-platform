@@ -6,8 +6,10 @@ import type {
   MeResponse,
   RegisterRequest,
   RegisterResponse,
+  ResendVerificationRequest,
   ResetPasswordRequest,
   UpdateProfileRequest,
+  VerifyEmailRequest,
 } from "@/models/auth";
 import type { ApiSuccessResponse } from "@/models/shared";
 import { baseApi } from "../shared/baseApi";
@@ -68,6 +70,23 @@ export const authApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+
+    verifyEmail: builder.mutation<ApiSuccessResponse<{ verified: boolean }>, VerifyEmailRequest>({
+      query: (body) => ({
+        url: "/auth/verify-email",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Auth"],
+    }),
+
+    resendVerification: builder.mutation<ApiSuccessResponse<{ message: string }>, ResendVerificationRequest>({
+      query: (body) => ({
+        url: "/auth/resend-verification",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 });
 
@@ -80,4 +99,6 @@ export const {
   useChangePasswordMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
+  useVerifyEmailMutation,
+  useResendVerificationMutation,
 } = authApi;

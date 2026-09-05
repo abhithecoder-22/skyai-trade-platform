@@ -36,3 +36,37 @@ export interface AdminListQueryModel {
   limit?: number;
   role?: "BUYER" | "SELLER" | "ADMIN";
 }
+
+export interface AdminHsCodeModel {
+  id: string;
+  code: string;
+  description: string;
+  chapter: string;
+  requiresLicense: boolean;
+}
+
+export interface CreateHsCodeInputModel {
+  code: string;
+  description: string;
+  chapter: string;
+  requiresLicense?: boolean;
+}
+
+export type UpdateHsCodeInputModel = Partial<CreateHsCodeInputModel>;
+
+export interface AdminRestrictedCountryModel {
+  id: string;
+  countryCode: string;
+  hsCodePattern?: string;
+  reason: string;
+  isActive: boolean;
+}
+
+export interface CreateRestrictedCountryInputModel {
+  countryCode: string;
+  hsCodePattern?: string;
+  reason: string;
+  isActive?: boolean;
+}
+
+export type UpdateRestrictedCountryInputModel = Partial<CreateRestrictedCountryInputModel>;

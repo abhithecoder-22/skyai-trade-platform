@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useUpdateProfileMutation, useChangePasswordMutation, getErrorMessage } from "@/services";
+import {
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+  useResendVerificationMutation,
+  getErrorMessage,
+} from "@/services";
 import { DashboardShell } from "@/components/dashboard/shared";
 import { Button, InputField } from "@/components/auth/shared";
 
@@ -10,6 +15,7 @@ export function ProfileContent() {
   const { user, isLoading: authLoading } = useAuth();
   const [updateProfile, { isLoading: savingProfile }] = useUpdateProfileMutation();
   const [changePassword, { isLoading: savingPassword }] = useChangePasswordMutation();
+  const [resendVerification, { isLoading: resending, isSuccess: resent }] = useResendVerificationMutation();
 
   const [profileForm, setProfileForm] = useState({ fullName: "", companyName: "", country: "" });
   const [profileError, setProfileError] = useState("");
@@ -59,6 +65,25 @@ export function ProfileContent() {
   return (
     <DashboardShell role={user.role} userName={user.fullName} title="Profile">
       <div className="max-w-xl space-y-8">
+        {!user.emailVerified && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-sm text-amber-800">
+              {resent ? "Verification email sent — check your inbox." : "Your email address isn't verified yet."}
+            </p>
+            {!resent && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-9 px-3"
+                loading={resending}
+                onClick={() => resendVerification({ email: user.email })}
+              >
+                Resend verification email
+              </Button>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleProfileSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
           <h2 className="text-base font-semibold text-slate-900">Account details</h2>
           {profileError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{profileError}</p>}

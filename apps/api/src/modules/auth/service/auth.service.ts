@@ -8,13 +8,18 @@ import {
   ForgotPasswordInputModel,
   LoginInputModel,
   RegisterInputModel,
+  ResendVerificationInputModel,
   ResetPasswordInputModel,
   UpdateProfileInputModel,
+  VerifyEmailInputModel,
 } from "../model/auth.model";
 import { AuthUtils } from "../utils/auth.utils";
 import { config } from "../../../config";
+import { MailerUtils } from "../../notification/utils/mailer.utils";
+import { EmailTemplates } from "../../notification/utils/emailTemplates.utils";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function toPublicUser(user: AuthUserModel): AuthUserModel {
   return {
@@ -24,6 +29,7 @@ function toPublicUser(user: AuthUserModel): AuthUserModel {
     role: user.role,
     companyName: user.companyName,
     country: user.country,
+    emailVerified: user.emailVerified,
   };
 }
 
@@ -47,6 +53,12 @@ export class AuthService {
       role: input.role,
       passwordHash,
     });
+
+    // Fire-and-forget: verification email must never block or fail registration.
+    void this.sendVerificationEmail(user.id, user.email).catch((err) => {
+      console.error(`[auth] Failed to send verification email to ${user.email}:`, err);
+    });
+
     return toPublicUser(user);
   }
 
@@ -61,6 +73,9 @@ export class AuthService {
       throw new AppError("UNAUTHORIZED", "Invalid email or password", 401);
     }
 
+    // Deliberately not blocking login on an unverified email — see
+    // docs/CLIENT_REQUIREMENTS.md for why (avoids locking users out if
+    // email delivery has an issue during initial SMTP setup).
     const token = AuthUtils.generateToken(user);
     return { token, user: toPublicUser(user) };
   }
@@ -96,13 +111,8 @@ export class AuthService {
     await this.authRepository.updatePasswordHash(userId, newHash);
   }
 
-  /**
-   * Generates and stores a password reset token. NOTE: no email provider is
-   * configured yet — the reset link is logged server-side instead of being
-   * emailed. The token mechanism itself (generation, hashing, expiry,
-   * one-time consumption) is fully real; only the delivery transport is a
-   * stand-in pending real email infrastructure (see docs/CLIENT_REQUIREMENTS.md).
-   */
+  /** Generates and stores a password reset token, then emails it (falls back
+   *  to a console log if SMTP isn't configured — see MailerUtils). */
   async forgotPassword(input: ForgotPasswordInputModel): Promise<void> {
     const user = await this.authRepository.findByEmail(input.email);
     // Always behave the same way whether or not the email exists, so this
@@ -115,8 +125,8 @@ export class AuthService {
     await this.authRepository.setResetToken(user.id, tokenHash, expiresAt);
 
     const resetLink = `${config.appUrl}/auth/reset-password?token=${rawToken}`;
-    // TODO: replace with a real email send once an email provider is configured.
-    console.log(`[auth] Password reset requested for ${user.email}. Reset link (dev-only, not emailed): ${resetLink}`);
+    const { subject, html } = EmailTemplates.resetPassword(resetLink);
+    await MailerUtils.send({ to: user.email, subject, html });
   }
 
   async resetPassword(input: ResetPasswordInputModel): Promise<void> {
@@ -129,5 +139,32 @@ export class AuthService {
     const newHash = await AuthUtils.hashPassword(input.newPassword);
     await this.authRepository.updatePasswordHash(user.id, newHash);
     await this.authRepository.clearResetToken(user.id);
+  }
+
+  private async sendVerificationEmail(userId: string, email: string): Promise<void> {
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
+    await this.authRepository.setVerificationToken(userId, tokenHash, expiresAt);
+
+    const verifyLink = `${config.appUrl}/auth/verify-email?token=${rawToken}`;
+    const { subject, html } = EmailTemplates.verifyEmail(verifyLink);
+    await MailerUtils.send({ to: email, subject, html });
+  }
+
+  async verifyEmail(input: VerifyEmailInputModel): Promise<void> {
+    const tokenHash = hashToken(input.token);
+    const user = await this.authRepository.findByVerificationTokenHash(tokenHash);
+    if (!user) {
+      throw new AppError("UNAUTHORIZED", "Invalid or expired verification token", 401);
+    }
+    await this.authRepository.markEmailVerified(user.id);
+  }
+
+  async resendVerification(input: ResendVerificationInputModel): Promise<void> {
+    const user = await this.authRepository.findByEmail(input.email);
+    // Same no-enumeration behavior as forgotPassword.
+    if (!user || user.emailVerified) return;
+    await this.sendVerificationEmail(user.id, user.email);
   }
 }

@@ -9,6 +9,7 @@ function toRecord(user: {
   passwordHash: string;
   companyName: string | null;
   country: string | null;
+  emailVerified: boolean;
 }): AuthUserRecordModel {
   return {
     id: user.id,
@@ -18,6 +19,7 @@ function toRecord(user: {
     passwordHash: user.passwordHash,
     companyName: user.companyName ?? undefined,
     country: user.country ?? undefined,
+    emailVerified: user.emailVerified,
   };
 }
 
@@ -77,5 +79,23 @@ export class AuthRepository {
 
   async clearResetToken(id: string): Promise<void> {
     await prisma.user.update({ where: { id }, data: { resetTokenHash: null, resetTokenExpiresAt: null } });
+  }
+
+  async setVerificationToken(id: string, verificationTokenHash: string, verificationTokenExpiresAt: Date): Promise<void> {
+    await prisma.user.update({ where: { id }, data: { verificationTokenHash, verificationTokenExpiresAt } });
+  }
+
+  async findByVerificationTokenHash(verificationTokenHash: string): Promise<AuthUserRecordModel | null> {
+    const user = await prisma.user.findFirst({
+      where: { verificationTokenHash, verificationTokenExpiresAt: { gt: new Date() } },
+    });
+    return user ? toRecord(user) : null;
+  }
+
+  async markEmailVerified(id: string): Promise<void> {
+    await prisma.user.update({
+      where: { id },
+      data: { emailVerified: true, verificationTokenHash: null, verificationTokenExpiresAt: null },
+    });
   }
 }

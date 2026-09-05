@@ -3,6 +3,7 @@ import { OrderService } from "./order.service";
 import { OrderRepository } from "../repository/order.repository";
 import { ProductRepository } from "../../product/repository/product.repository";
 import { ComplianceService } from "../../compliance/service/compliance.service";
+import { AuthRepository } from "../../auth/repository/auth.repository";
 import { AppError } from "../../../middleware/error-handler";
 import { ProductModel } from "../../product/model/product.model";
 import { OrderModel } from "../model/order.model";
@@ -52,7 +53,13 @@ function makeServices(opts: {
     }),
   } as unknown as ComplianceService;
 
-  return { orderRepository, productRepository, complianceService };
+  // Notifying the seller is fire-and-forget from OrderService.create(), so
+  // resolving null here (seller "not found") just makes it a no-op.
+  const authRepository = {
+    findById: vi.fn().mockResolvedValue(null),
+  } as unknown as AuthRepository;
+
+  return { orderRepository, productRepository, complianceService, authRepository };
 }
 
 const VALID_INPUT = {
@@ -69,8 +76,8 @@ const VALID_INPUT = {
 
 describe("OrderService.create", () => {
   it("throws NOT_FOUND when the product doesn't exist", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({ product: null });
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({ product: null });
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await expect(service.create("buyer-1", VALID_INPUT)).rejects.toMatchObject({
       code: "NOT_FOUND",
@@ -78,10 +85,10 @@ describe("OrderService.create", () => {
   });
 
   it("rejects buying an inactive product", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({
       product: { status: "INACTIVE" },
     });
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await expect(service.create("buyer-1", VALID_INPUT)).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
@@ -89,8 +96,8 @@ describe("OrderService.create", () => {
   });
 
   it("rejects a seller buying their own product", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({});
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await expect(service.create("seller-1", VALID_INPUT)).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
@@ -98,8 +105,8 @@ describe("OrderService.create", () => {
   });
 
   it("marks the order domestic when destination matches product origin, and prices it accordingly", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({});
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await service.create("buyer-1", VALID_INPUT); // destination US, origin US
 
@@ -109,8 +116,8 @@ describe("OrderService.create", () => {
   });
 
   it("marks the order international when destination differs from product origin, and prices it higher", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({});
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await service.create("buyer-1", {
       ...VALID_INPUT,
@@ -123,8 +130,8 @@ describe("OrderService.create", () => {
   });
 
   it("computes totalAmount as unitPrice*quantity + shippingCost", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({});
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await service.create("buyer-1", { ...VALID_INPUT, quantity: 3 });
 
@@ -133,11 +140,11 @@ describe("OrderService.create", () => {
   });
 
   it("puts the order on COMPLIANCE_HOLD when the compliance check blocks it — this is the core Order Compliance requirement", async () => {
-    const { orderRepository, productRepository, complianceService } = makeServices({
+    const { orderRepository, productRepository, complianceService, authRepository } = makeServices({
       complianceAllowed: false,
       restrictedReason: "Comprehensive trade sanctions",
     });
-    const service = new OrderService(orderRepository, productRepository, complianceService);
+    const service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
 
     await service.create("buyer-1", { ...VALID_INPUT, shippingAddress: { ...VALID_INPUT.shippingAddress, country: "KP" } });
 
@@ -154,11 +161,12 @@ describe("OrderService.ship", () => {
   let orderRepository: OrderRepository;
   let productRepository: ProductRepository;
   let complianceService: ComplianceService;
+  let authRepository: AuthRepository;
   let service: OrderService;
 
   beforeEach(() => {
-    ({ orderRepository, productRepository, complianceService } = makeServices({}));
-    service = new OrderService(orderRepository, productRepository, complianceService);
+    ({ orderRepository, productRepository, complianceService, authRepository } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
   });
 
   function orderFixture(overrides: Partial<OrderModel>): OrderModel {
@@ -220,11 +228,12 @@ describe("OrderService.markDelivered", () => {
   let orderRepository: OrderRepository;
   let productRepository: ProductRepository;
   let complianceService: ComplianceService;
+  let authRepository: AuthRepository;
   let service: OrderService;
 
   beforeEach(() => {
-    ({ orderRepository, productRepository, complianceService } = makeServices({}));
-    service = new OrderService(orderRepository, productRepository, complianceService);
+    ({ orderRepository, productRepository, complianceService, authRepository } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
   });
 
   function shippedOrderFixture(overrides: Partial<OrderModel>): OrderModel {

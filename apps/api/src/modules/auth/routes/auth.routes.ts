@@ -7,8 +7,10 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   updateProfileSchema,
+  verifyEmailSchema,
 } from "../schema/auth.schema";
 
 export const authRoutes = Router();
@@ -55,4 +57,16 @@ authRoutes.post(
   "/reset-password",
   ValidateUtil.request({ body: resetPasswordSchema }),
   AsyncHandlerUtil.wrap(authController.resetPassword)
+);
+
+authRoutes.post(
+  "/verify-email",
+  ValidateUtil.request({ body: verifyEmailSchema }),
+  AsyncHandlerUtil.wrap(authController.verifyEmail)
+);
+
+authRoutes.post(
+  "/resend-verification",
+  ValidateUtil.request({ body: resendVerificationSchema }),
+  AsyncHandlerUtil.wrap(authController.resendVerification)
 );

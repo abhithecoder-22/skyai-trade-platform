@@ -3,6 +3,10 @@ import { config } from "../../../config";
 import { PaymentRepository } from "../repository/payment.repository";
 import { OrderRepository } from "../../order/repository/order.repository";
 import { DocumentService } from "../../document/service/document.service";
+import { ProductRepository } from "../../product/repository/product.repository";
+import { AuthRepository } from "../../auth/repository/auth.repository";
+import { MailerUtils } from "../../notification/utils/mailer.utils";
+import { EmailTemplates } from "../../notification/utils/emailTemplates.utils";
 import { CheckoutSessionModel, CreateCheckoutInputModel, WebhookResultModel } from "../model/payment.model";
 import { PaymentUtils } from "../utils/payment.utils";
 
@@ -23,7 +27,9 @@ export class PaymentService {
   constructor(
     private readonly paymentRepository: PaymentRepository,
     private readonly orderRepository: OrderRepository,
-    private readonly documentService: DocumentService
+    private readonly documentService: DocumentService,
+    private readonly productRepository: ProductRepository,
+    private readonly authRepository: AuthRepository
   ) {}
 
   async createCheckout(input: CreateCheckoutInputModel): Promise<CheckoutSessionModel> {
@@ -81,8 +87,11 @@ export class PaymentService {
       const payment = await this.paymentRepository.markCompleted(entity.order_id, entity.id);
       if (payment) {
         await this.orderRepository.markPaid(payment.orderId);
-        // Fire-and-forget: document generation must never block/fail the webhook response.
+        // Fire-and-forget: neither must ever block/fail the webhook response.
         void this.documentService.generateForPaidOrder(payment.orderId);
+        void this.notifyBuyerOfPayment(payment.orderId).catch((err) => {
+          console.error(`[payment] Failed to notify buyer for order ${payment.orderId}:`, err);
+        });
         return { received: true, event: body.event, orderId: payment.orderId };
       }
     }
@@ -95,5 +104,24 @@ export class PaymentService {
     }
 
     return { received: true, event: body.event };
+  }
+
+  private async notifyBuyerOfPayment(orderId: string): Promise<void> {
+    const order = await this.orderRepository.findById(orderId);
+    if (!order) return;
+
+    const [buyer, product] = await Promise.all([
+      this.authRepository.findById(order.buyerId),
+      this.productRepository.findById(order.productId),
+    ]);
+    if (!buyer) return;
+
+    const { subject, html } = EmailTemplates.paymentConfirmedForBuyer({
+      productTitle: product?.title ?? "your order",
+      totalAmount: order.totalAmount,
+      currency: order.currency,
+      orderUrl: `${config.appUrl}/orders/${order.id}`,
+    });
+    await MailerUtils.send({ to: buyer.email, subject, html });
   }
 }
