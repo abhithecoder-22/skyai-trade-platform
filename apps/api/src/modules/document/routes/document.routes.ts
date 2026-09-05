@@ -12,3 +12,9 @@ documentRoutes.get(
   ValidateUtil.request({ params: orderIdParamSchema }),
   AsyncHandlerUtil.wrap(documentController.listByOrder)
 );
+
+documentRoutes.get(
+  "/:id/documents/:documentId/download",
+  AuthMiddleware.authenticate,
+  AsyncHandlerUtil.wrap(documentController.getDownloadUrl)
+);

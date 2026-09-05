@@ -10,4 +10,9 @@ export class DocumentController {
     const documents = await this.documentService.listByOrder(req.params.id);
     return ResponseUtil.success(res, documents);
   };
+
+  getDownloadUrl = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const result = await this.documentService.getDownloadUrl(req.params.documentId);
+    return ResponseUtil.success(res, result);
+  };
 }

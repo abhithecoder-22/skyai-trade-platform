@@ -23,4 +23,10 @@ export const config = {
     fedexApiKey: process.env.FEDEX_API_KEY || "",
     fedexApiSecret: process.env.FEDEX_API_SECRET || "",
   },
+  aws: {
+    s3Bucket: process.env.AWS_S3_BUCKET || "",
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
+    region: process.env.AWS_REGION || "us-east-1",
+  },
 } as const;

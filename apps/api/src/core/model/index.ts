@@ -5,5 +5,5 @@ export { aiController } from "./ai";
 export { orderController } from "./order";
 export { paymentController } from "./payment";
 export { logisticsController } from "./logistics";
-export { documentController } from "./document";
+export { documentController, documentService } from "./document";
 export { adminController } from "./admin";

@@ -7,6 +7,6 @@ export class LogisticsService {
 
   async getQuote(input: ShippingQuoteInputModel): Promise<ShippingQuoteResultModel> {
     void this.logisticsRepository;
-    return { quotes: LogisticsUtils.buildPlaceholderQuotes(input) };
+    return { quotes: LogisticsUtils.buildQuotes(input) };
   }
 }
