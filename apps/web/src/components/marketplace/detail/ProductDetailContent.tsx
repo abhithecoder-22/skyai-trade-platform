@@ -2,6 +2,7 @@
 
 import { useGetProductByIdQuery } from "@/services";
 import { BuyNowForm } from "./BuyNowForm";
+import { AddToCartButton } from "./AddToCartButton";
 
 export function ProductDetailContent({ productId }: { productId: string }) {
   const { data, isLoading, isError } = useGetProductByIdQuery(productId);
@@ -82,6 +83,7 @@ export function ProductDetailContent({ productId }: { productId: string }) {
           </dl>
 
           <BuyNowForm productId={product.id} originCountry={product.originCountry} hsCode={product.hsCode} />
+          <AddToCartButton product={product} />
         </div>
       </div>
     </div>

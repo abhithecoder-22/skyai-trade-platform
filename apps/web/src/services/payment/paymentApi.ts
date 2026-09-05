@@ -10,7 +10,15 @@ export const paymentApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+
+    createCheckoutBatch: builder.mutation<CheckoutSessionResponse, { orderIds: string[] }>({
+      query: (body) => ({
+        url: "/payments/checkout-batch",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 });
 
-export const { useCreateCheckoutMutation } = paymentApi;
+export const { useCreateCheckoutMutation, useCreateCheckoutBatchMutation } = paymentApi;

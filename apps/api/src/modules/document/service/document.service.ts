@@ -39,6 +39,8 @@ export class DocumentService {
     return {
       order,
       productTitle: product?.title ?? "Unknown product",
+      productOriginCountry: product?.originCountry ?? "Unknown",
+      productHsCode: product?.hsCode,
       buyerName: buyer?.fullName ?? "Unknown buyer",
       buyerEmail: buyer?.email ?? "",
       sellerName: seller?.fullName ?? "Unknown seller",
@@ -68,12 +70,29 @@ export class DocumentService {
     return this.documentRepository.create(orderId, "PACKING_LIST", key);
   }
 
-  /** Generates both trade documents for a freshly-paid order. Failures are logged, not thrown —
-   *  document generation should never block the payment webhook from succeeding. */
+  async generateCertificateOfOrigin(orderId: string): Promise<DocumentModel> {
+    const existing = await this.documentRepository.findByOrderIdAndType(orderId, "CERTIFICATE_OF_ORIGIN");
+    if (existing) return existing;
+
+    const data = await this.buildPdfData(orderId);
+    const pdf = await PdfUtils.generateCertificateOfOrigin(data);
+    const key = `documents/${orderId}/certificate-of-origin.pdf`;
+    await S3Utils.uploadPrivate(key, pdf, "application/pdf");
+    return this.documentRepository.create(orderId, "CERTIFICATE_OF_ORIGIN", key);
+  }
+
+  /** Generates trade documents for a freshly-paid order. Failures are logged, not thrown —
+   *  document generation should never block the payment webhook from succeeding. Certificate
+   *  of origin is only meaningful for cross-border shipments, so it's skipped for domestic orders. */
   async generateForPaidOrder(orderId: string): Promise<void> {
     try {
       await this.generateInvoice(orderId);
       await this.generatePackingList(orderId);
+
+      const order = await this.orderRepository.findById(orderId);
+      if (order?.isInternational) {
+        await this.generateCertificateOfOrigin(orderId);
+      }
     } catch (err) {
       console.error(`[document] Failed to generate documents for order ${orderId}:`, err);
     }

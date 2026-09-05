@@ -7,8 +7,14 @@ import { ProductRepository } from "../../product/repository/product.repository";
 import { AuthRepository } from "../../auth/repository/auth.repository";
 import { MailerUtils } from "../../notification/utils/mailer.utils";
 import { EmailTemplates } from "../../notification/utils/emailTemplates.utils";
-import { CheckoutSessionModel, CreateCheckoutInputModel, WebhookResultModel } from "../model/payment.model";
+import {
+  CheckoutSessionModel,
+  CreateCheckoutBatchInputModel,
+  CreateCheckoutInputModel,
+  WebhookResultModel,
+} from "../model/payment.model";
 import { PaymentUtils } from "../utils/payment.utils";
+import { OrderModel } from "../../order/model/order.model";
 
 interface RazorpayWebhookPayload {
   event: string;
@@ -74,6 +80,61 @@ export class PaymentService {
     };
   }
 
+  /** Cart/multi-item checkout: pays for several existing orders in a single
+   *  Razorpay transaction. All orders must belong to the requesting buyer
+   *  and to the same seller (single-seller-per-checkout, per the MVP scope). */
+  async createCheckoutBatch(buyerId: string, input: CreateCheckoutBatchInputModel): Promise<CheckoutSessionModel> {
+    if (input.orderIds.length === 0) {
+      throw new AppError("VALIDATION_ERROR", "At least one order is required", 422);
+    }
+
+    const orders = await Promise.all(input.orderIds.map((id) => this.orderRepository.findById(id)));
+    const missingIndex = orders.findIndex((o) => !o);
+    if (missingIndex !== -1) {
+      throw new AppError("NOT_FOUND", `Order with id '${input.orderIds[missingIndex]}' not found`, 404);
+    }
+    const validOrders = orders as OrderModel[];
+
+    for (const order of validOrders) {
+      if (order.buyerId !== buyerId) {
+        throw new AppError("FORBIDDEN", "You can only pay for your own orders", 403);
+      }
+    }
+    const sellerIds = new Set(validOrders.map((o) => o.sellerId));
+    if (sellerIds.size > 1) {
+      throw new AppError("VALIDATION_ERROR", "All orders in one checkout must be from the same seller", 422);
+    }
+    for (const order of validOrders) {
+      if (order.status === "COMPLIANCE_HOLD") {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          `Order ${order.id} cannot be paid: ${order.complianceResult.restrictedReason ?? "compliance hold"}`,
+          422
+        );
+      }
+      if (order.status !== "PENDING") {
+        throw new AppError("VALIDATION_ERROR", `Order ${order.id} is not payable (status: ${order.status})`, 422);
+      }
+    }
+
+    const currency = validOrders[0].currency;
+    const totalAmount = validOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+    const razorpayOrder = await PaymentUtils.createRazorpayOrder(input.orderIds.join(","), totalAmount, currency);
+    await Promise.all(
+      validOrders.map((order) =>
+        this.paymentRepository.create({
+          orderId: order.id,
+          razorpayOrderId: razorpayOrder.id,
+          amount: order.totalAmount,
+          currency: order.currency,
+        })
+      )
+    );
+
+    return { razorpayOrderId: razorpayOrder.id, razorpayKeyId: config.razorpay.keyId, amount: totalAmount, currency };
+  }
+
   async handleWebhook(payload: Buffer, signature: string): Promise<WebhookResultModel> {
     const valid = PaymentUtils.verifyWebhookSignature(payload, signature);
     if (!valid) {
@@ -84,23 +145,21 @@ export class PaymentService {
     const entity = body.payload?.payment?.entity;
 
     if (body.event === "payment.captured" && entity) {
-      const payment = await this.paymentRepository.markCompleted(entity.order_id, entity.id);
-      if (payment) {
-        await this.orderRepository.markPaid(payment.orderId);
+      const orderIds = await this.paymentRepository.markCompleted(entity.order_id, entity.id);
+      for (const orderId of orderIds) {
+        await this.orderRepository.markPaid(orderId);
         // Fire-and-forget: neither must ever block/fail the webhook response.
-        void this.documentService.generateForPaidOrder(payment.orderId);
-        void this.notifyBuyerOfPayment(payment.orderId).catch((err) => {
-          console.error(`[payment] Failed to notify buyer for order ${payment.orderId}:`, err);
+        void this.documentService.generateForPaidOrder(orderId);
+        void this.notifyBuyerOfPayment(orderId).catch((err) => {
+          console.error(`[payment] Failed to notify buyer for order ${orderId}:`, err);
         });
-        return { received: true, event: body.event, orderId: payment.orderId };
       }
+      return { received: true, event: body.event, orderIds };
     }
 
     if (body.event === "payment.failed" && entity) {
-      const payment = await this.paymentRepository.markFailed(entity.order_id);
-      if (payment) {
-        return { received: true, event: body.event, orderId: payment.orderId };
-      }
+      const orderIds = await this.paymentRepository.markFailed(entity.order_id);
+      return { received: true, event: body.event, orderIds };
     }
 
     return { received: true, event: body.event };

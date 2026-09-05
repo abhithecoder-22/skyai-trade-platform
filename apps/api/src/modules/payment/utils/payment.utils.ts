@@ -14,14 +14,22 @@ function getClient(): Razorpay {
   return client;
 }
 
+const RAZORPAY_RECEIPT_MAX_LENGTH = 56;
+
 export class PaymentUtils {
-  /** Amount is in the order's major currency unit (e.g. dollars); Razorpay expects the smallest unit (e.g. cents/paise). */
-  static async createRazorpayOrder(orderId: string, amount: number, currency: string): Promise<{ id: string }> {
+  /** Amount is in the order's major currency unit (e.g. dollars); Razorpay expects the smallest unit (e.g. cents/paise).
+   *  `receipt` is a single order id for a normal checkout, or several joined with a comma for a
+   *  batch/cart checkout — Razorpay caps receipt at 56 chars, so anything longer is hashed down. */
+  static async createRazorpayOrder(receipt: string, amount: number, currency: string): Promise<{ id: string }> {
     const razorpay = getClient();
+    const safeReceipt =
+      receipt.length <= RAZORPAY_RECEIPT_MAX_LENGTH
+        ? receipt
+        : `batch_${crypto.createHash("sha256").update(receipt).digest("hex").slice(0, 40)}`;
     const order = await razorpay.orders.create({
       amount: Math.round(amount * 100),
       currency,
-      receipt: orderId,
+      receipt: safeReceipt,
     });
     return { id: order.id };
   }

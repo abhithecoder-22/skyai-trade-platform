@@ -4,6 +4,8 @@ import { OrderModel } from "../../order/model/order.model";
 export interface DocumentPdfData {
   order: OrderModel;
   productTitle: string;
+  productOriginCountry: string;
+  productHsCode?: string;
   buyerName: string;
   buyerEmail: string;
   sellerName: string;
@@ -81,6 +83,38 @@ export class PdfUtils {
       doc.moveDown();
 
       doc.fontSize(10).fillColor("#555").text("This packing list accompanies the shipment for the above order.").fillColor("#000");
+    });
+  }
+
+  static generateCertificateOfOrigin(data: DocumentPdfData): Promise<Buffer> {
+    return renderToBuffer((doc) => {
+      header(doc, "Certificate of Origin", data.order);
+
+      doc.fontSize(12).text("Exporter (Seller)", { underline: true });
+      doc.fontSize(10).text(data.sellerName).text(data.sellerEmail);
+      doc.moveDown();
+
+      doc.fontSize(12).text("Consignee (Buyer)", { underline: true });
+      doc.fontSize(10)
+        .text(data.buyerName)
+        .text(data.order.shippingAddress.street)
+        .text(`${data.order.shippingAddress.city}, ${data.order.shippingAddress.country} ${data.order.shippingAddress.postalCode}`);
+      doc.moveDown();
+
+      doc.fontSize(12).text("Goods", { underline: true });
+      doc.fontSize(10)
+        .text(`Description: ${data.productTitle}`)
+        .text(`Quantity: ${data.order.quantity}`)
+        .text(`HS code: ${data.productHsCode ?? "Not on file"}`)
+        .text(`Country of origin: ${data.productOriginCountry}`)
+        .text(`Country of destination: ${data.order.shippingAddress.country}`);
+      doc.moveDown();
+
+      doc.fontSize(10).fillColor("#555").text(
+        "The undersigned certifies that the goods described above originate in the country shown, in accordance with the criteria specified for those goods under the applicable trade rules."
+      ).fillColor("#000");
+      doc.moveDown(2);
+      doc.text("Signature: ____________________________");
     });
   }
 }

@@ -16,6 +16,13 @@ export interface CreateCheckoutInputModel {
   orderId: string;
 }
 
+/** All orders must belong to the same buyer and the same seller — checkout
+ *  is scoped to a single-seller cart, matching the MVP's single-seller-per-
+ *  checkout constraint. */
+export interface CreateCheckoutBatchInputModel {
+  orderIds: string[];
+}
+
 /** Razorpay Checkout is a client-side widget, not a redirect URL — the
  *  frontend uses these fields to open it directly. */
 export interface CheckoutSessionModel {
@@ -28,5 +35,5 @@ export interface CheckoutSessionModel {
 export interface WebhookResultModel {
   received: boolean;
   event: string;
-  orderId?: string;
+  orderIds?: string[];
 }

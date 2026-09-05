@@ -46,20 +46,23 @@ export class PaymentRepository {
     return toModel(row);
   }
 
-  async markCompleted(razorpayOrderId: string, razorpayPaymentId: string): Promise<PaymentModel | null> {
-    const existing = await prisma.payment.findFirst({ where: { razorpayOrderId } });
-    if (!existing) return null;
-    const row = await prisma.payment.update({
-      where: { id: existing.id },
+  /** One Razorpay order can cover multiple SKYAI orders (batch/cart checkout —
+   *  several Payment rows sharing the same razorpayOrderId), so this returns
+   *  every order that was just marked paid, not just one. */
+  async markCompleted(razorpayOrderId: string, razorpayPaymentId: string): Promise<string[]> {
+    const pending = await prisma.payment.findMany({ where: { razorpayOrderId, status: "PENDING" } });
+    if (pending.length === 0) return [];
+    await prisma.payment.updateMany({
+      where: { razorpayOrderId, status: "PENDING" },
       data: { status: "COMPLETED", razorpayPaymentId, paidAt: new Date() },
     });
-    return toModel(row);
+    return pending.map((p) => p.orderId);
   }
 
-  async markFailed(razorpayOrderId: string): Promise<PaymentModel | null> {
-    const existing = await prisma.payment.findFirst({ where: { razorpayOrderId } });
-    if (!existing) return null;
-    const row = await prisma.payment.update({ where: { id: existing.id }, data: { status: "FAILED" } });
-    return toModel(row);
+  async markFailed(razorpayOrderId: string): Promise<string[]> {
+    const pending = await prisma.payment.findMany({ where: { razorpayOrderId, status: "PENDING" } });
+    if (pending.length === 0) return [];
+    await prisma.payment.updateMany({ where: { razorpayOrderId, status: "PENDING" }, data: { status: "FAILED" } });
+    return pending.map((p) => p.orderId);
   }
 }

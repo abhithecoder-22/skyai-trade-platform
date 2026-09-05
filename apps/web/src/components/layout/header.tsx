@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils";
+import { useCart } from "@/hooks/useCart";
 
 export function Header({ solid = false }: { solid?: boolean } = {}) {
   const [scrolledPast, setScrolledPast] = useState(false);
+  const { items } = useCart();
+  const cartCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   useEffect(() => {
     if (solid) return;
@@ -57,6 +60,20 @@ export function Header({ solid = false }: { solid?: boolean } = {}) {
             )}
           >
             Features
+          </Link>
+          <Link
+            href="/cart"
+            className={cn(
+              "relative text-sm font-medium transition hover:opacity-80",
+              scrolled ? "text-slate-600 hover:text-brand-600" : "text-white/90 hover:text-white"
+            )}
+          >
+            Cart
+            {cartCount > 0 && (
+              <span className="absolute -right-3 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+                {cartCount}
+              </span>
+            )}
           </Link>
           <Link
             href="/auth/login"

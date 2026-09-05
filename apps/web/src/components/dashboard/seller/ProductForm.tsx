@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useCreateProductMutation, useUpdateProductMutation, getErrorMessage } from "@/services";
+import {
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useGenerateDescriptionMutation,
+  useSuggestHsCodeMutation,
+  getErrorMessage,
+} from "@/services";
 import { PRODUCT_CATEGORIES } from "@/utils";
 import { Button, InputField } from "@/components/auth/shared";
 import { HsCodeLookup } from "./HsCodeLookup";
@@ -17,8 +23,11 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
   const isEditing = !!product;
   const [createProduct, { isLoading: creating }] = useCreateProductMutation();
   const [updateProduct, { isLoading: updating }] = useUpdateProductMutation();
+  const [generateDescription, { isLoading: generatingDescription }] = useGenerateDescriptionMutation();
+  const [suggestHsCode, { isLoading: suggestingHsCode }] = useSuggestHsCodeMutation();
   const isLoading = creating || updating;
   const [error, setError] = useState("");
+  const [hsCodeSuggestions, setHsCodeSuggestions] = useState<{ hsCode: string; description: string; confidence: number }[]>([]);
   const [form, setForm] = useState({
     title: product?.title ?? "",
     description: product?.description ?? "",
@@ -33,6 +42,34 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const handleGenerateDescription = async () => {
+    if (!form.title) {
+      setError("Enter a title first so AI has something to describe.");
+      return;
+    }
+    setError("");
+    try {
+      const result = await generateDescription({ title: form.title, category: form.category }).unwrap();
+      setForm((f) => ({ ...f, description: result.data.description }));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  const handleSuggestHsCode = async () => {
+    if (!form.description) {
+      setError("Enter a description first so AI has something to classify.");
+      return;
+    }
+    setError("");
+    try {
+      const result = await suggestHsCode({ description: form.description, category: form.category }).unwrap();
+      setHsCodeSuggestions(result.data.suggestions);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +106,17 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
       <InputField label="Title" name="title" required value={form.title} onChange={set("title")} placeholder="Ethiopian Coffee Beans" />
 
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-slate-700">Description</label>
+        <div className="flex items-center justify-between">
+          <label className="block text-sm font-medium text-slate-700">Description</label>
+          <button
+            type="button"
+            onClick={handleGenerateDescription}
+            disabled={generatingDescription}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
+          >
+            {generatingDescription ? "Generating…" : "✨ Generate with AI"}
+          </button>
+        </div>
         <textarea
           required
           rows={3}
@@ -110,7 +157,36 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
           onChange={set("originCountry")}
           placeholder="US"
         />
-        <HsCodeLookup value={form.hsCode} onChange={(hsCode) => setForm((f) => ({ ...f, hsCode }))} />
+        <div className="space-y-1.5">
+          <HsCodeLookup value={form.hsCode} onChange={(hsCode) => setForm((f) => ({ ...f, hsCode }))} />
+          <button
+            type="button"
+            onClick={handleSuggestHsCode}
+            disabled={suggestingHsCode}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
+          >
+            {suggestingHsCode ? "Suggesting…" : "✨ Suggest with AI"}
+          </button>
+          {hsCodeSuggestions.length > 0 && (
+            <div className="rounded-lg border border-slate-200 bg-white">
+              {hsCodeSuggestions.map((s) => (
+                <button
+                  type="button"
+                  key={s.hsCode}
+                  onClick={() => {
+                    setForm((f) => ({ ...f, hsCode: s.hsCode }));
+                    setHsCodeSuggestions([]);
+                  }}
+                  className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
+                >
+                  <span className="font-medium text-slate-900">{s.hsCode}</span>
+                  <span className="ml-2 text-slate-500">{s.description}</span>
+                  <span className="ml-2 text-xs text-slate-400">{Math.round(s.confidence * 100)}%</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
