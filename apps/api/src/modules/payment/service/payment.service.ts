@@ -2,6 +2,7 @@ import { AppError } from "../../../middleware/error-handler";
 import { config } from "../../../config";
 import { PaymentRepository } from "../repository/payment.repository";
 import { OrderRepository } from "../../order/repository/order.repository";
+import { DocumentService } from "../../document/service/document.service";
 import { CheckoutSessionModel, CreateCheckoutInputModel, WebhookResultModel } from "../model/payment.model";
 import { PaymentUtils } from "../utils/payment.utils";
 
@@ -21,7 +22,8 @@ interface RazorpayWebhookPayload {
 export class PaymentService {
   constructor(
     private readonly paymentRepository: PaymentRepository,
-    private readonly orderRepository: OrderRepository
+    private readonly orderRepository: OrderRepository,
+    private readonly documentService: DocumentService
   ) {}
 
   async createCheckout(input: CreateCheckoutInputModel): Promise<CheckoutSessionModel> {
@@ -79,6 +81,8 @@ export class PaymentService {
       const payment = await this.paymentRepository.markCompleted(entity.order_id, entity.id);
       if (payment) {
         await this.orderRepository.markPaid(payment.orderId);
+        // Fire-and-forget: document generation must never block/fail the webhook response.
+        void this.documentService.generateForPaidOrder(payment.orderId);
         return { received: true, event: body.event, orderId: payment.orderId };
       }
     }
