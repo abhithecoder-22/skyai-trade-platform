@@ -7,15 +7,21 @@ import {
 } from "../model/ai.model";
 import { HsCodeModel } from "../../compliance/model/compliance.model";
 
+// Groq's API is OpenAI-compatible, so the same SDK works — just a different
+// base URL, key, and model. Groq's free tier needs no billing setup, unlike
+// OpenAI, which is why it's the default provider here.
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+
 let client: OpenAI | null = null;
 
 function isConfigured(): boolean {
-  return Boolean(config.ai.openaiKey);
+  return Boolean(config.ai.groqKey);
 }
 
 function getClient(): OpenAI {
   if (!client) {
-    client = new OpenAI({ apiKey: config.ai.openaiKey });
+    client = new OpenAI({ apiKey: config.ai.groqKey, baseURL: GROQ_BASE_URL });
   }
   return client;
 }
@@ -25,11 +31,11 @@ export class AiUtils {
     return isConfigured();
   }
 
-  /** Falls back to a clearly-labeled template if no OPENAI_API_KEY is configured —
+  /** Falls back to a clearly-labeled template if no GROQ_API_KEY is configured —
    *  never pretends to be AI-generated when it isn't. */
   static buildPlaceholderDescription(input: GenerateDescriptionInputModel): string {
     const keywords = input.keywords?.length ? ` featuring ${input.keywords.join(", ")}` : "";
-    return `${input.title} — ${input.category}${keywords}. (AI description generation is not configured yet; set OPENAI_API_KEY to enable real AI-generated descriptions.)`;
+    return `${input.title} — ${input.category}${keywords}. (AI description generation is not configured yet; set GROQ_API_KEY to enable real AI-generated descriptions.)`;
   }
 
   static async generateDescription(input: GenerateDescriptionInputModel): Promise<string> {
@@ -39,7 +45,7 @@ export class AiUtils {
 
     try {
       const completion = await getClient().chat.completions.create({
-        model: "gpt-4o-mini",
+        model: GROQ_MODEL,
         messages: [
           {
             role: "system",
@@ -77,7 +83,7 @@ export class AiUtils {
 
     try {
       const completion = await getClient().chat.completions.create({
-        model: "gpt-4o-mini",
+        model: GROQ_MODEL,
         messages: [
           {
             role: "system",

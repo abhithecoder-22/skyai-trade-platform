@@ -15,6 +15,7 @@ export const config = {
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || "",
   },
   ai: {
+    groqKey: process.env.GROQ_API_KEY || "",
     openaiKey: process.env.OPENAI_API_KEY || "",
     geminiKey: process.env.GOOGLE_GEMINI_API_KEY || "",
   },
