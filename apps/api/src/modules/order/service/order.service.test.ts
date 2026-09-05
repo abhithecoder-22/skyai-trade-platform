@@ -1,0 +1,216 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { OrderService } from "./order.service";
+import { OrderRepository } from "../repository/order.repository";
+import { ProductRepository } from "../../product/repository/product.repository";
+import { ComplianceService } from "../../compliance/service/compliance.service";
+import { AppError } from "../../../middleware/error-handler";
+import { ProductModel } from "../../product/model/product.model";
+import { OrderModel } from "../model/order.model";
+
+const BASE_PRODUCT: ProductModel = {
+  id: "product-1",
+  sellerId: "seller-1",
+  title: "Coffee Beans",
+  description: "desc",
+  price: 50,
+  currency: "USD",
+  category: "Food",
+  originCountry: "US",
+  hsCode: "0901.11",
+  images: [],
+  status: "ACTIVE",
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+function makeServices(opts: {
+  product?: Partial<ProductModel> | null;
+  complianceAllowed?: boolean;
+  restrictedReason?: string | null;
+}) {
+  const product = opts.product === null ? null : { ...BASE_PRODUCT, ...opts.product };
+
+  const orderRepository = {
+    create: vi.fn().mockImplementation(async (data) => ({ ...data, id: "order-1" }) as OrderModel),
+    findById: vi.fn(),
+    markPaid: vi.fn(),
+    markShipped: vi.fn(),
+    findMany: vi.fn(),
+  } as unknown as OrderRepository;
+
+  const productRepository = {
+    findById: vi.fn().mockResolvedValue(product),
+  } as unknown as ProductRepository;
+
+  const complianceService = {
+    check: vi.fn().mockResolvedValue({
+      allowed: opts.complianceAllowed ?? true,
+      warnings: [],
+      requiresLicense: false,
+      restrictedReason: opts.restrictedReason ?? null,
+    }),
+  } as unknown as ComplianceService;
+
+  return { orderRepository, productRepository, complianceService };
+}
+
+const VALID_INPUT = {
+  productId: "product-1",
+  quantity: 2,
+  shippingAddress: {
+    fullName: "Buyer",
+    street: "1 Main St",
+    city: "NYC",
+    postalCode: "10001",
+    country: "US",
+  },
+};
+
+describe("OrderService.create", () => {
+  it("throws NOT_FOUND when the product doesn't exist", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({ product: null });
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await expect(service.create("buyer-1", VALID_INPUT)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    } satisfies Partial<AppError>);
+  });
+
+  it("rejects buying an inactive product", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({
+      product: { status: "INACTIVE" },
+    });
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await expect(service.create("buyer-1", VALID_INPUT)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
+  it("rejects a seller buying their own product", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await expect(service.create("seller-1", VALID_INPUT)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
+  it("marks the order domestic when destination matches product origin, and prices it accordingly", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await service.create("buyer-1", VALID_INPUT); // destination US, origin US
+
+    expect(orderRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ isInternational: false, shippingCost: 10, status: "PENDING" })
+    );
+  });
+
+  it("marks the order international when destination differs from product origin, and prices it higher", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await service.create("buyer-1", {
+      ...VALID_INPUT,
+      shippingAddress: { ...VALID_INPUT.shippingAddress, country: "DE" },
+    });
+
+    expect(orderRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ isInternational: true, shippingCost: 45 })
+    );
+  });
+
+  it("computes totalAmount as unitPrice*quantity + shippingCost", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({});
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await service.create("buyer-1", { ...VALID_INPUT, quantity: 3 });
+
+    // price 50 * qty 3 + domestic shipping 10 = 160
+    expect(orderRepository.create).toHaveBeenCalledWith(expect.objectContaining({ totalAmount: 160 }));
+  });
+
+  it("puts the order on COMPLIANCE_HOLD when the compliance check blocks it — this is the core Order Compliance requirement", async () => {
+    const { orderRepository, productRepository, complianceService } = makeServices({
+      complianceAllowed: false,
+      restrictedReason: "Comprehensive trade sanctions",
+    });
+    const service = new OrderService(orderRepository, productRepository, complianceService);
+
+    await service.create("buyer-1", { ...VALID_INPUT, shippingAddress: { ...VALID_INPUT.shippingAddress, country: "KP" } });
+
+    expect(complianceService.check).toHaveBeenCalledWith({
+      hsCode: "0901.11",
+      originCountry: "US",
+      destinationCountry: "KP",
+    });
+    expect(orderRepository.create).toHaveBeenCalledWith(expect.objectContaining({ status: "COMPLIANCE_HOLD" }));
+  });
+});
+
+describe("OrderService.ship", () => {
+  let orderRepository: OrderRepository;
+  let productRepository: ProductRepository;
+  let complianceService: ComplianceService;
+  let service: OrderService;
+
+  beforeEach(() => {
+    ({ orderRepository, productRepository, complianceService } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService);
+  });
+
+  function orderFixture(overrides: Partial<OrderModel>): OrderModel {
+    return {
+      id: "order-1",
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      productId: "product-1",
+      quantity: 1,
+      unitPrice: 50,
+      shippingCost: 10,
+      totalAmount: 60,
+      currency: "USD",
+      status: "PAID",
+      isInternational: false,
+      shippingAddress: VALID_INPUT.shippingAddress,
+      complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...overrides,
+    };
+  }
+
+  it("refuses to ship an order that's on compliance hold — fulfillment must not proceed", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(
+      orderFixture({
+        status: "COMPLIANCE_HOLD",
+        complianceResult: { allowed: false, warnings: [], requiresLicense: false, restrictedReason: "sanctioned" },
+      })
+    );
+
+    await expect(service.ship("order-1", { trackingNumber: "T1", carrier: "DHL" })).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    expect(orderRepository.markShipped).not.toHaveBeenCalled();
+  });
+
+  it("refuses to ship an order that hasn't been paid yet", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(orderFixture({ status: "PENDING" }));
+
+    await expect(service.ship("order-1", { trackingNumber: "T1", carrier: "DHL" })).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    expect(orderRepository.markShipped).not.toHaveBeenCalled();
+  });
+
+  it("ships a paid, compliant order successfully", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(orderFixture({ status: "PAID" }));
+    orderRepository.markShipped = vi.fn().mockResolvedValue(orderFixture({ status: "SHIPPED" }));
+
+    const result = await service.ship("order-1", { trackingNumber: "T1", carrier: "DHL" });
+
+    expect(result.status).toBe("SHIPPED");
+    expect(orderRepository.markShipped).toHaveBeenCalledWith("order-1", "T1", "DHL");
+  });
+});
