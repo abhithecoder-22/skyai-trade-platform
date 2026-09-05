@@ -4,15 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils";
 
-export function Header() {
-  const [scrolled, setScrolled] = useState(false);
+export function Header({ solid = false }: { solid?: boolean } = {}) {
+  const [scrolledPast, setScrolledPast] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    if (solid) return;
+    const onScroll = () => setScrolledPast(window.scrollY > 40);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [solid]);
+
+  // `solid` is for pages with a plain light background (no dark hero behind the
+  // header) — the transparent/white-text style is only legible over a dark hero.
+  const scrolled = solid || scrolledPast;
 
   return (
     <header

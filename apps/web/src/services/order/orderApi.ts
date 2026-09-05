@@ -1,29 +1,55 @@
-import type { ApiPaginatedResponse } from "@/models/shared";
-import type { CreateOrderRequest, Order } from "@/models/order";
+import type { CreateOrderRequest, Order, OrderDetailResponse, OrderListResponse, ShipOrderRequest } from "@/models/order";
 import { baseApi } from "../shared/baseApi";
 
 export const orderApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getOrders: builder.query<
-      ApiPaginatedResponse<Order>,
+      OrderListResponse,
       { page?: number; limit?: number; status?: string } | void
     >({
       query: (params) => ({
         url: "/orders",
         params: params ?? {},
       }),
-      providesTags: ["Order"],
+      providesTags: (result) =>
+        result
+          ? [...result.data.map(({ id }) => ({ type: "Order" as const, id })), { type: "Order", id: "LIST" }]
+          : [{ type: "Order", id: "LIST" }],
     }),
 
-    createOrder: builder.mutation<{ data: Order }, CreateOrderRequest>({
+    getOrderById: builder.query<OrderDetailResponse, string>({
+      query: (id) => `/orders/${id}`,
+      providesTags: (_result, _error, id) => [{ type: "Order", id }],
+    }),
+
+    createOrder: builder.mutation<OrderDetailResponse, CreateOrderRequest>({
       query: (body) => ({
         url: "/orders",
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Order"],
+      invalidatesTags: [{ type: "Order", id: "LIST" }],
+    }),
+
+    shipOrder: builder.mutation<OrderDetailResponse, { id: string } & ShipOrderRequest>({
+      query: ({ id, ...body }) => ({
+        url: `/orders/${id}/ship`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Order", id },
+        { type: "Order", id: "LIST" },
+      ],
     }),
   }),
 });
 
-export const { useGetOrdersQuery, useCreateOrderMutation } = orderApi;
+export const {
+  useGetOrdersQuery,
+  useGetOrderByIdQuery,
+  useCreateOrderMutation,
+  useShipOrderMutation,
+} = orderApi;
+
+export type { Order };

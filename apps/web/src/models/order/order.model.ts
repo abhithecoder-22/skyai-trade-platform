@@ -1,4 +1,13 @@
-export type OrderStatus = "PENDING" | "PAID" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "REFUNDED";
+import type { ApiPaginatedResponse, ApiSuccessResponse } from "../shared/api.model";
+
+export type OrderStatus =
+  | "PENDING"
+  | "COMPLIANCE_HOLD"
+  | "PAID"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REFUNDED";
 
 export interface ShippingAddress {
   fullName: string;
@@ -7,6 +16,13 @@ export interface ShippingAddress {
   state?: string;
   postalCode: string;
   country: string;
+}
+
+export interface ComplianceResult {
+  allowed: boolean;
+  warnings: string[];
+  requiresLicense: boolean;
+  restrictedReason: string | null;
 }
 
 export interface Order {
@@ -20,7 +36,9 @@ export interface Order {
   totalAmount: number;
   currency: string;
   status: OrderStatus;
+  isInternational: boolean;
   shippingAddress: ShippingAddress;
+  complianceResult: ComplianceResult;
   createdAt: string;
   updatedAt: string;
 }
@@ -30,3 +48,11 @@ export interface CreateOrderRequest {
   quantity: number;
   shippingAddress: ShippingAddress;
 }
+
+export interface ShipOrderRequest {
+  trackingNumber: string;
+  carrier: string;
+}
+
+export type OrderDetailResponse = ApiSuccessResponse<Order>;
+export type OrderListResponse = ApiPaginatedResponse<Order>;

@@ -27,6 +27,14 @@ export const productApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, id) => [{ type: "Product", id }],
     }),
 
+    getMyProducts: builder.query<ProductListResponse, ProductListQuery | void>({
+      query: (params) => ({
+        url: "/products/mine",
+        params: params ?? {},
+      }),
+      providesTags: [{ type: "Product", id: "LIST" }],
+    }),
+
     createProduct: builder.mutation<ProductDetailResponse, CreateProductRequest>({
       query: (body) => ({
         url: "/products",
@@ -41,6 +49,7 @@ export const productApi = baseApi.injectEndpoints({
 export const {
   useGetProductsQuery,
   useGetProductByIdQuery,
+  useGetMyProductsQuery,
   useCreateProductMutation,
   useLazyGetProductsQuery,
 } = productApi;

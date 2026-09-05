@@ -18,7 +18,7 @@ const baseQuery = fetchBaseQuery({
 export const baseApi = createApi({
   reducerPath: "skyaiApi",
   baseQuery,
-  tagTypes: ["Auth", "Product", "Order", "Compliance", "Admin"],
+  tagTypes: ["Auth", "Product", "Order", "Compliance", "Admin", "Document"],
   endpoints: () => ({}),
 });
 

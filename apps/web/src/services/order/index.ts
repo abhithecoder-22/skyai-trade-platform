@@ -1,1 +1,7 @@
-export { orderApi, useGetOrdersQuery, useCreateOrderMutation } from "./orderApi";
+export {
+  orderApi,
+  useGetOrdersQuery,
+  useGetOrderByIdQuery,
+  useCreateOrderMutation,
+  useShipOrderMutation,
+} from "./orderApi";
