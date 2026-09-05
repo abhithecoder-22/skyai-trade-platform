@@ -66,6 +66,8 @@ model User {
   supabaseId   String?    @unique
   companyName  String?
   country      String?
+  resetTokenHash      String?   @unique
+  resetTokenExpiresAt DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 

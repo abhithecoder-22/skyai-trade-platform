@@ -3,6 +3,8 @@ export interface AuthUserModel {
   email: string;
   fullName: string;
   role: "BUYER" | "SELLER" | "ADMIN";
+  companyName?: string;
+  country?: string;
 }
 
 /** Internal repository-layer representation — includes the password hash.
@@ -33,4 +35,24 @@ export interface CreateUserDataModel {
   fullName: string;
   role: "BUYER" | "SELLER";
   passwordHash: string;
+}
+
+export interface UpdateProfileInputModel {
+  fullName?: string;
+  companyName?: string;
+  country?: string;
+}
+
+export interface ChangePasswordInputModel {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ForgotPasswordInputModel {
+  email: string;
+}
+
+export interface ResetPasswordInputModel {
+  token: string;
+  newPassword: string;
 }

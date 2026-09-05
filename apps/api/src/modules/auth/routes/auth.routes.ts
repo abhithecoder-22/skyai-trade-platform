@@ -2,7 +2,14 @@ import { Router } from "express";
 import { AsyncHandlerUtil, ValidateUtil } from "../../../core/utils";
 import { authController } from "../../../core/model";
 import { AuthMiddleware } from "../../../middleware/auth.middleware";
-import { loginSchema, registerSchema } from "../schema/auth.schema";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
+} from "../schema/auth.schema";
 
 export const authRoutes = Router();
 
@@ -22,4 +29,30 @@ authRoutes.get(
   "/me",
   AuthMiddleware.authenticate,
   AsyncHandlerUtil.wrap(authController.me)
+);
+
+authRoutes.patch(
+  "/me",
+  AuthMiddleware.authenticate,
+  ValidateUtil.request({ body: updateProfileSchema }),
+  AsyncHandlerUtil.wrap(authController.updateProfile)
+);
+
+authRoutes.post(
+  "/change-password",
+  AuthMiddleware.authenticate,
+  ValidateUtil.request({ body: changePasswordSchema }),
+  AsyncHandlerUtil.wrap(authController.changePassword)
+);
+
+authRoutes.post(
+  "/forgot-password",
+  ValidateUtil.request({ body: forgotPasswordSchema }),
+  AsyncHandlerUtil.wrap(authController.forgotPassword)
+);
+
+authRoutes.post(
+  "/reset-password",
+  ValidateUtil.request({ body: resetPasswordSchema }),
+  AsyncHandlerUtil.wrap(authController.resetPassword)
 );

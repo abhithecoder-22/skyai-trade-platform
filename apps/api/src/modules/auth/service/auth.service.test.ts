@@ -8,6 +8,11 @@ function makeRepo(overrides: Partial<AuthRepository> = {}): AuthRepository {
     findByEmail: vi.fn().mockResolvedValue(null),
     create: vi.fn(),
     findById: vi.fn(),
+    updateProfile: vi.fn(),
+    updatePasswordHash: vi.fn(),
+    setResetToken: vi.fn(),
+    findByResetTokenHash: vi.fn().mockResolvedValue(null),
+    clearResetToken: vi.fn(),
     ...overrides,
   } as unknown as AuthRepository;
 }
@@ -105,5 +110,80 @@ describe("AuthService.login", () => {
     const payload = AuthUtils.verifyToken(result.token);
     expect(payload.sub).toBe("u1");
     expect(payload.role).toBe("BUYER");
+  });
+});
+
+describe("AuthService.changePassword", () => {
+  it("rejects the wrong current password", async () => {
+    const passwordHash = await AuthUtils.hashPassword("correct-current");
+    const repo = makeRepo({
+      findById: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash }),
+    });
+    const service = new AuthService(repo);
+
+    await expect(
+      service.changePassword("u1", { currentPassword: "wrong", newPassword: "new-password-1" })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(repo.updatePasswordHash).not.toHaveBeenCalled();
+  });
+
+  it("updates the hash when the current password is correct", async () => {
+    const passwordHash = await AuthUtils.hashPassword("correct-current");
+    const repo = makeRepo({
+      findById: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash }),
+    });
+    const service = new AuthService(repo);
+
+    await service.changePassword("u1", { currentPassword: "correct-current", newPassword: "new-password-1" });
+
+    expect(repo.updatePasswordHash).toHaveBeenCalledWith("u1", expect.any(String));
+    const newHash = (repo.updatePasswordHash as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(newHash).not.toBe(passwordHash);
+    await expect(AuthUtils.comparePassword("new-password-1", newHash)).resolves.toBe(true);
+  });
+});
+
+describe("AuthService.forgotPassword / resetPassword", () => {
+  it("does nothing (silently) for an unregistered email — no user enumeration", async () => {
+    const repo = makeRepo({ findByEmail: vi.fn().mockResolvedValue(null) });
+    const service = new AuthService(repo);
+
+    await expect(service.forgotPassword({ email: "nobody@b.com" })).resolves.toBeUndefined();
+    expect(repo.setResetToken).not.toHaveBeenCalled();
+  });
+
+  it("stores a hashed reset token (not the raw token) with an expiry, for a registered email", async () => {
+    const repo = makeRepo({
+      findByEmail: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash: "x" }),
+    });
+    const service = new AuthService(repo);
+
+    await service.forgotPassword({ email: "a@b.com" });
+
+    expect(repo.setResetToken).toHaveBeenCalledWith("u1", expect.any(String), expect.any(Date));
+    const [, storedHash, expiresAt] = (repo.setResetToken as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(storedHash).toHaveLength(64); // sha256 hex digest
+    expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("rejects an invalid or expired reset token", async () => {
+    const repo = makeRepo({ findByResetTokenHash: vi.fn().mockResolvedValue(null) });
+    const service = new AuthService(repo);
+
+    await expect(service.resetPassword({ token: "garbage", newPassword: "new-password-1" })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  it("resets the password and clears the token on a valid reset token", async () => {
+    const repo = makeRepo({
+      findByResetTokenHash: vi.fn().mockResolvedValue({ id: "u1", email: "a@b.com", fullName: "A", role: "BUYER", passwordHash: "old" }),
+    });
+    const service = new AuthService(repo);
+
+    await service.resetPassword({ token: "valid-raw-token", newPassword: "new-password-1" });
+
+    expect(repo.updatePasswordHash).toHaveBeenCalledWith("u1", expect.any(String));
+    expect(repo.clearResetToken).toHaveBeenCalledWith("u1");
   });
 });
