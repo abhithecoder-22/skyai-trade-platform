@@ -21,6 +21,12 @@ adminRoutes.get(
 
 adminRoutes.get("/stats", AsyncHandlerUtil.wrap(adminController.getStats));
 
+adminRoutes.get(
+  "/products",
+  ValidateUtil.request({ query: adminListQuerySchema }),
+  AsyncHandlerUtil.wrap(adminController.listProducts)
+);
+
 adminRoutes.patch(
   "/users/:id/status",
   ValidateUtil.request({ params: adminIdParamSchema, body: updateUserStatusSchema }),

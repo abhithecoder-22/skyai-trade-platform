@@ -13,6 +13,13 @@ export class ProductController {
     return ResponseUtil.paginated(res, items, meta);
   };
 
+  listMine = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const sellerId = req.user?.id ?? "";
+    const query = req.query as unknown as ProductListQueryModel;
+    const { items, meta } = await this.productService.listMine(sellerId, query);
+    return ResponseUtil.paginated(res, items, meta);
+  };
+
   getById = async (req: AuthRequest, res: Response): Promise<Response> => {
     const product = await this.productService.getById(req.params.id);
     return ResponseUtil.success(res, product);
@@ -26,13 +33,15 @@ export class ProductController {
   };
 
   update = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const sellerId = req.user?.id ?? "";
     const input = req.body as UpdateProductInputModel;
-    const product = await this.productService.update(req.params.id, input);
+    const product = await this.productService.update(req.params.id, sellerId, input);
     return ResponseUtil.success(res, product);
   };
 
   remove = async (req: AuthRequest, res: Response): Promise<Response> => {
-    await this.productService.remove(req.params.id);
+    const sellerId = req.user?.id ?? "";
+    await this.productService.remove(req.params.id, sellerId);
     return ResponseUtil.noContent(res);
   };
 }

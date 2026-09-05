@@ -13,6 +13,16 @@ export interface AdminUserModel {
   status: string;
 }
 
+export interface AdminProductModel {
+  id: string;
+  sellerId: string;
+  title: string;
+  price: number;
+  currency: string;
+  originCountry: string;
+  status: string;
+}
+
 export interface UpdateUserStatusInputModel {
   status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
 }

@@ -1,6 +1,6 @@
 import { prisma } from "@skyai/database";
 import { PaginationUtil } from "../../../core/utils";
-import { AdminListQueryModel, AdminStatsModel, AdminUserModel } from "../model/admin.model";
+import { AdminListQueryModel, AdminProductModel, AdminStatsModel, AdminUserModel } from "../model/admin.model";
 
 const REVENUE_STATUSES = ["PAID", "SHIPPED", "DELIVERED"] as const;
 
@@ -18,6 +18,26 @@ export class AdminRepository {
         fullName: u.fullName,
         role: u.role,
         status: u.status,
+      })),
+      total,
+    };
+  }
+
+  async findProducts(query: AdminListQueryModel): Promise<{ items: AdminProductModel[]; total: number }> {
+    const { limit, skip } = PaginationUtil.parse(query);
+    const [rows, total] = await Promise.all([
+      prisma.product.findMany({ skip, take: limit, orderBy: { createdAt: "desc" } }),
+      prisma.product.count(),
+    ]);
+    return {
+      items: rows.map((p) => ({
+        id: p.id,
+        sellerId: p.sellerId,
+        title: p.title,
+        price: Number(p.price),
+        currency: p.currency,
+        originCountry: p.originCountry,
+        status: p.status,
       })),
       total,
     };

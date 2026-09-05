@@ -56,6 +56,21 @@ export class ProductRepository {
     return { items: rows.map(toModel), total };
   }
 
+  async findBySeller(
+    sellerId: string,
+    query: ProductListQueryModel
+  ): Promise<{ items: ProductModel[]; total: number }> {
+    const { limit, skip } = PaginationUtil.parse(query);
+    const where: Prisma.ProductWhereInput = { sellerId };
+
+    const [rows, total] = await Promise.all([
+      prisma.product.findMany({ where, skip, take: limit, orderBy: { createdAt: "desc" } }),
+      prisma.product.count({ where }),
+    ]);
+
+    return { items: rows.map(toModel), total };
+  }
+
   async findById(id: string): Promise<ProductModel | null> {
     const row = await prisma.product.findUnique({ where: { id } });
     return row ? toModel(row) : null;

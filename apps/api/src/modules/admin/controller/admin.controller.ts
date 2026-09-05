@@ -17,6 +17,12 @@ export class AdminController {
     return ResponseUtil.paginated(res, items, meta);
   };
 
+  listProducts = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const query = req.query as unknown as AdminListQueryModel;
+    const { items, meta } = await this.adminService.listProducts(query);
+    return ResponseUtil.paginated(res, items, meta);
+  };
+
   getStats = async (_req: AuthRequest, res: Response): Promise<Response> => {
     const stats = await this.adminService.getStats();
     return ResponseUtil.success(res, stats);

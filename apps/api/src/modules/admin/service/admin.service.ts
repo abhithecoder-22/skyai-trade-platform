@@ -17,6 +17,12 @@ export class AdminService {
     return { items, meta: PaginationUtil.meta(page, limit, total) };
   }
 
+  async listProducts(query: AdminListQueryModel) {
+    const { page, limit } = PaginationUtil.parse(query);
+    const { items, total } = await this.adminRepository.findProducts(query);
+    return { items, meta: PaginationUtil.meta(page, limit, total) };
+  }
+
   async getStats(): Promise<AdminStatsModel> {
     return this.adminRepository.getStats();
   }

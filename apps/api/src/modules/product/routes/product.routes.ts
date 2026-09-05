@@ -18,6 +18,14 @@ productRoutes.get(
 );
 
 productRoutes.get(
+  "/mine",
+  AuthMiddleware.authenticate,
+  AuthMiddleware.requireRole("SELLER"),
+  ValidateUtil.request({ query: productListQuerySchema }),
+  AsyncHandlerUtil.wrap(productController.listMine)
+);
+
+productRoutes.get(
   "/:id",
   ValidateUtil.request({ params: productIdParamSchema }),
   AsyncHandlerUtil.wrap(productController.getById)

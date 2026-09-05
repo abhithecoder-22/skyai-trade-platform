@@ -17,6 +17,12 @@ export class ProductService {
     return { items, meta: PaginationUtil.meta(page, limit, total) };
   }
 
+  async listMine(sellerId: string, query: ProductListQueryModel) {
+    const { page, limit } = PaginationUtil.parse(query);
+    const { items, total } = await this.productRepository.findBySeller(sellerId, query);
+    return { items, meta: PaginationUtil.meta(page, limit, total) };
+  }
+
   async getById(id: string): Promise<ProductModel> {
     const product = await this.productRepository.findById(id);
     if (!product) throw new AppError("NOT_FOUND", `Product with id '${id}' not found`, 404);
@@ -27,13 +33,23 @@ export class ProductService {
     return this.productRepository.create(sellerId, input);
   }
 
-  async update(id: string, input: UpdateProductInputModel): Promise<ProductModel> {
+  private async assertOwnership(id: string, sellerId: string): Promise<void> {
+    const product = await this.productRepository.findById(id);
+    if (!product) throw new AppError("NOT_FOUND", `Product with id '${id}' not found`, 404);
+    if (product.sellerId !== sellerId) {
+      throw new AppError("FORBIDDEN", "You do not own this product", 403);
+    }
+  }
+
+  async update(id: string, sellerId: string, input: UpdateProductInputModel): Promise<ProductModel> {
+    await this.assertOwnership(id, sellerId);
     const product = await this.productRepository.update(id, input);
     if (!product) throw new AppError("NOT_FOUND", `Product with id '${id}' not found`, 404);
     return product;
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, sellerId: string): Promise<void> {
+    await this.assertOwnership(id, sellerId);
     const success = await this.productRepository.deactivate(id);
     if (!success) throw new AppError("NOT_FOUND", `Product with id '${id}' not found`, 404);
   }
