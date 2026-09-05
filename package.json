@@ -8,18 +8,20 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "dotenv -e .env -- turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "db:generate": "npm run generate --workspace=@skyai/database",
-    "db:migrate": "npm run migrate --workspace=@skyai/database",
-    "db:studio": "npm run studio --workspace=@skyai/database",
+    "db:generate": "dotenv -e .env -- npm run generate --workspace=@skyai/database",
+    "db:migrate": "dotenv -e .env -- npm run migrate --workspace=@skyai/database",
+    "db:studio": "dotenv -e .env -- npm run studio --workspace=@skyai/database",
+    "db:seed": "dotenv -e .env -- npm run seed --workspace=@skyai/database",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down"
   },
   "devDependencies": {
+    "dotenv-cli": "^7.4.4",
     "turbo": "^2.3.0",
     "typescript": "^5.6.0"
   },

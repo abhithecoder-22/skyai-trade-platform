@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
 import { AuthenticatedUser } from "../core/types/common.model";
+import { AuthUtils } from "../modules/auth/utils/auth.utils";
 import { AppError } from "./error-handler";
 
 export interface AuthRequest extends Request {
@@ -13,9 +15,18 @@ export class AuthMiddleware {
       throw new AppError("UNAUTHORIZED", "Missing or invalid authorization header", 401);
     }
 
-    // TODO: Verify JWT via Supabase
-    req.user = { id: "placeholder", email: "user@example.com", role: "BUYER" };
-    next();
+    const token = header.slice("Bearer ".length);
+
+    try {
+      const payload = AuthUtils.verifyToken(token);
+      req.user = { id: payload.sub, email: payload.email, role: payload.role };
+      next();
+    } catch (err) {
+      if (err instanceof jwt.TokenExpiredError) {
+        throw new AppError("UNAUTHORIZED", "Session expired, please log in again", 401);
+      }
+      throw new AppError("UNAUTHORIZED", "Invalid or expired token", 401);
+    }
   }
 
   static requireRole(...roles: string[]) {

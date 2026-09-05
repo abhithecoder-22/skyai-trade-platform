@@ -5,6 +5,12 @@ export interface AuthUserModel {
   role: "BUYER" | "SELLER" | "ADMIN";
 }
 
+/** Internal repository-layer representation — includes the password hash.
+ *  Never return this directly from a controller/service response. */
+export interface AuthUserRecordModel extends AuthUserModel {
+  passwordHash: string;
+}
+
 export interface RegisterInputModel {
   email: string;
   password: string;
@@ -26,5 +32,5 @@ export interface CreateUserDataModel {
   email: string;
   fullName: string;
   role: "BUYER" | "SELLER";
-  supabaseId: string;
+  passwordHash: string;
 }

@@ -8,6 +8,10 @@ import {
 } from "../model/auth.model";
 import { AuthUtils } from "../utils/auth.utils";
 
+function toPublicUser(user: AuthUserModel): AuthUserModel {
+  return { id: user.id, email: user.email, fullName: user.fullName, role: user.role };
+}
+
 export class AuthService {
   constructor(private readonly authRepository: AuthRepository) {}
 
@@ -17,13 +21,14 @@ export class AuthService {
       throw new AppError("VALIDATION_ERROR", "Email already registered", 422);
     }
 
-    const supabaseId = AuthUtils.generateSupabaseId();
-    return this.authRepository.create({
+    const passwordHash = await AuthUtils.hashPassword(input.password);
+    const user = await this.authRepository.create({
       email: input.email,
       fullName: input.fullName,
       role: input.role,
-      supabaseId,
+      passwordHash,
     });
+    return toPublicUser(user);
   }
 
   async login(input: LoginInputModel): Promise<AuthTokenModel> {
@@ -32,18 +37,13 @@ export class AuthService {
       throw new AppError("UNAUTHORIZED", "Invalid email or password", 401);
     }
 
-    void input.password;
+    const passwordMatches = await AuthUtils.comparePassword(input.password, user.passwordHash);
+    if (!passwordMatches) {
+      throw new AppError("UNAUTHORIZED", "Invalid email or password", 401);
+    }
 
     const token = AuthUtils.generateToken(user);
-    return {
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-      },
-    };
+    return { token, user: toPublicUser(user) };
   }
 
   async getProfile(userId: string): Promise<AuthUserModel> {
@@ -51,6 +51,6 @@ export class AuthService {
     if (!user) {
       throw new AppError("NOT_FOUND", `User with id '${userId}' not found`, 404);
     }
-    return user;
+    return toPublicUser(user);
   }
 }

@@ -29,6 +29,7 @@ enum ProductStatus {
 
 enum OrderStatus {
   PENDING
+  COMPLIANCE_HOLD
   PAID
   SHIPPED
   DELIVERED
@@ -56,16 +57,17 @@ enum ShipmentStatus {
 }
 
 model User {
-  id          String     @id @default(uuid())
-  email       String     @unique
-  fullName    String
-  role        UserRole   @default(BUYER)
-  status      UserStatus @default(ACTIVE)
-  supabaseId  String     @unique
-  companyName String?
-  country     String?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  role         UserRole   @default(BUYER)
+  status       UserStatus @default(ACTIVE)
+  supabaseId   String?    @unique
+  companyName  String?
+  country      String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   products Product[] @relation("SellerProducts")
   buyOrders  Order[] @relation("BuyerOrders")
@@ -112,6 +114,7 @@ model Order {
   totalAmount      Decimal     @db.Decimal(12, 2)
   currency         String      @default("USD")
   status           OrderStatus @default(PENDING)
+  isInternational  Boolean     @default(false)
   shippingAddress  Json
   complianceResult Json
   createdAt        DateTime    @default(now())
@@ -135,6 +138,8 @@ model Payment {
   orderId               String        @unique
   stripeSessionId       String?
   stripePaymentIntentId String?
+  razorpayOrderId       String?
+  razorpayPaymentId     String?
   amount                Decimal       @db.Decimal(12, 2)
   currency              String        @default("USD")
   status                PaymentStatus @default(PENDING)
