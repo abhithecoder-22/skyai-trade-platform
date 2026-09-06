@@ -11,7 +11,7 @@ import { HsCodeModel } from "../../compliance/model/compliance.model";
 // base URL, key, and model. Groq's free tier needs no billing setup, unlike
 // OpenAI, which is why it's the default provider here.
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 let client: OpenAI | null = null;
 
