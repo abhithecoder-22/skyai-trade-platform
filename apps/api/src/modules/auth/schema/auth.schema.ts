@@ -40,6 +40,13 @@ export const resendVerificationSchema = z.object({
   email: z.string().email("Invalid email address"),
 });
 
+export const googleOAuthSchema = z.object({
+  accessToken: z.string().min(1, "Access token is required"),
+  // Only used the first time this Google account signs in (to create the
+  // user with the right role) — ignored for an existing account.
+  role: z.enum(["BUYER", "SELLER"]).optional(),
+});
+
 export type RegisterSchema = z.infer<typeof registerSchema>;
 export type LoginSchema = z.infer<typeof loginSchema>;
 export type UpdateProfileSchema = z.infer<typeof updateProfileSchema>;
@@ -48,3 +55,4 @@ export type ForgotPasswordSchema = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordSchema = z.infer<typeof resetPasswordSchema>;
 export type VerifyEmailSchema = z.infer<typeof verifyEmailSchema>;
 export type ResendVerificationSchema = z.infer<typeof resendVerificationSchema>;
+export type GoogleOAuthSchema = z.infer<typeof googleOAuthSchema>;

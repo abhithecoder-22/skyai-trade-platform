@@ -10,7 +10,9 @@ import {
 } from "@/services";
 import { PRODUCT_CATEGORIES } from "@/utils";
 import { Button, InputField } from "@/components/auth/shared";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { HsCodeLookup } from "./HsCodeLookup";
+import { ProductImageUploader } from "./ProductImageUploader";
 import type { Product } from "@/models";
 
 interface ProductFormProps {
@@ -18,6 +20,17 @@ interface ProductFormProps {
   product?: Product;
   onDone: () => void;
 }
+
+function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div>
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{title}</h4>
+      {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+    </div>
+  );
+}
+
+const FORM_ID = "product-form";
 
 export function ProductForm({ product, onDone }: ProductFormProps) {
   const isEditing = !!product;
@@ -28,6 +41,9 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
   const isLoading = creating || updating;
   const [error, setError] = useState("");
   const [hsCodeSuggestions, setHsCodeSuggestions] = useState<{ hsCode: string; description: string; confidence: number }[]>([]);
+  const [images, setImages] = useState(
+    (product?.images ?? []).map((key, i) => ({ key, url: product?.imageUrls?.[i] ?? "" }))
+  );
   const [form, setForm] = useState({
     title: product?.title ?? "",
     description: product?.description ?? "",
@@ -84,6 +100,7 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
       hsCode: form.hsCode || undefined,
       weight: form.weight ? Number(form.weight) : undefined,
       weightUnit: form.weight ? form.weightUnit : undefined,
+      images: images.map((img) => img.key),
     };
 
     try {
@@ -99,119 +116,159 @@ export function ProductForm({ product, onDone }: ProductFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
-      <h3 className="text-base font-semibold text-slate-900">{isEditing ? "Edit listing" : "New listing"}</h3>
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-
-      <InputField label="Title" name="title" required value={form.title} onChange={set("title")} placeholder="Ethiopian Coffee Beans" />
-
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="block text-sm font-medium text-slate-700">Description</label>
-          <button
-            type="button"
-            onClick={handleGenerateDescription}
-            disabled={generatingDescription}
-            className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
-          >
-            {generatingDescription ? "Generating…" : "✨ Generate with AI"}
-          </button>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4">
+        <div>
+          <h3 className="text-base font-semibold text-slate-900">{isEditing ? "Edit listing" : "New listing"}</h3>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {isEditing ? `Editing "${product.title}"` : "Publish a new product to the marketplace"}
+          </p>
         </div>
-        <textarea
-          required
-          rows={3}
-          value={form.description}
-          onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-          className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-          placeholder="Premium single-origin coffee..."
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <InputField label="Price" name="price" type="number" min="0" step="0.01" required value={form.price} onChange={set("price")} />
-        <InputField label="Currency" name="currency" required value={form.currency} onChange={set("currency")} />
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-slate-700">Category</label>
-        <select
-          value={form.category}
-          onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-          className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+        <button
+          type="button"
+          onClick={onDone}
+          aria-label="Close"
+          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
         >
-          {PRODUCT_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          ✕
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <InputField
-          label="Origin country (ISO 2-letter)"
-          name="originCountry"
-          required
-          maxLength={2}
-          value={form.originCountry}
-          onChange={set("originCountry")}
-          placeholder="US"
-        />
-        <div className="space-y-1.5">
-          <HsCodeLookup value={form.hsCode} onChange={(hsCode) => setForm((f) => ({ ...f, hsCode }))} />
-          <button
-            type="button"
-            onClick={handleSuggestHsCode}
-            disabled={suggestingHsCode}
-            className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
-          >
-            {suggestingHsCode ? "Suggesting…" : "✨ Suggest with AI"}
-          </button>
-          {hsCodeSuggestions.length > 0 && (
-            <div className="rounded-lg border border-slate-200 bg-white">
-              {hsCodeSuggestions.map((s) => (
-                <button
-                  type="button"
-                  key={s.hsCode}
-                  onClick={() => {
-                    setForm((f) => ({ ...f, hsCode: s.hsCode }));
-                    setHsCodeSuggestions([]);
-                  }}
-                  className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
-                >
-                  <span className="font-medium text-slate-900">{s.hsCode}</span>
-                  <span className="ml-2 text-slate-500">{s.description}</span>
-                  <span className="ml-2 text-xs text-slate-400">{Math.round(s.confidence * 100)}%</span>
-                </button>
-              ))}
+      {error && (
+        <div className="mx-6 mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+      )}
+
+      <form id={FORM_ID} onSubmit={handleSubmit} className="max-h-[65vh] space-y-7 overflow-y-auto px-6 py-5">
+        <div className="space-y-4">
+          <SectionHeading title="Basic information" />
+
+          <InputField label="Title" name="title" required value={form.title} onChange={set("title")} placeholder="Ethiopian Coffee Beans" />
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-slate-700">Description</label>
+              <button
+                type="button"
+                onClick={handleGenerateDescription}
+                disabled={generatingDescription}
+                className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
+              >
+                {generatingDescription ? "Generating…" : "✨ Generate with AI"}
+              </button>
             </div>
-          )}
-        </div>
-      </div>
+            <textarea
+              required
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              placeholder="Premium single-origin coffee..."
+            />
+          </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <InputField label="Weight (optional)" name="weight" type="number" min="0" step="0.01" value={form.weight} onChange={set("weight")} />
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">Weight unit</label>
-          <select
-            value={form.weightUnit}
-            onChange={(e) => setForm((f) => ({ ...f, weightUnit: e.target.value as "KG" | "LB" }))}
-            className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-          >
-            <option value="KG">KG</option>
-            <option value="LB">LB</option>
-          </select>
-        </div>
-      </div>
+          <div className="grid grid-cols-2 gap-4">
+            <InputField label="Price" name="price" type="number" min="0" step="0.01" required value={form.price} onChange={set("price")} />
+            <InputField label="Currency" name="currency" required value={form.currency} onChange={set("currency")} />
+          </div>
 
-      <div className="flex justify-end gap-3 pt-2">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">Category</label>
+            <Select value={form.category} onValueChange={(category) => setForm((f) => ({ ...f, category }))}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRODUCT_CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t border-slate-100 pt-6">
+          <SectionHeading title="Photos" subtitle="Buyers see the first photo in marketplace search results" />
+          <ProductImageUploader images={images} onChange={setImages} />
+        </div>
+
+        <div className="space-y-4 border-t border-slate-100 pt-6">
+          <SectionHeading title="Origin & compliance" />
+          <div className="grid grid-cols-2 gap-4">
+            <InputField
+              label="Origin country (ISO 2-letter)"
+              name="originCountry"
+              required
+              maxLength={2}
+              value={form.originCountry}
+              onChange={set("originCountry")}
+              placeholder="US"
+            />
+            <div className="space-y-1.5">
+              <HsCodeLookup value={form.hsCode} onChange={(hsCode) => setForm((f) => ({ ...f, hsCode }))} />
+              <button
+                type="button"
+                onClick={handleSuggestHsCode}
+                disabled={suggestingHsCode}
+                className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
+              >
+                {suggestingHsCode ? "Suggesting…" : "✨ Suggest with AI"}
+              </button>
+              {hsCodeSuggestions.length > 0 && (
+                <div className="relative z-20 rounded-lg border border-slate-200 bg-white">
+                  {hsCodeSuggestions.map((s) => (
+                    <button
+                      type="button"
+                      key={s.hsCode}
+                      onMouseDown={() => {
+                        setForm((f) => ({ ...f, hsCode: s.hsCode }));
+                        setHsCodeSuggestions([]);
+                      }}
+                      className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
+                    >
+                      <span className="font-medium text-slate-900">{s.hsCode}</span>
+                      <span className="ml-2 text-slate-500">{s.description}</span>
+                      <span className="ml-2 text-xs text-slate-400">{Math.round(s.confidence * 100)}%</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t border-slate-100 pt-6">
+          <SectionHeading title="Shipping" />
+          <div className="grid grid-cols-2 gap-4">
+            <InputField label="Weight (optional)" name="weight" type="number" min="0" step="0.01" value={form.weight} onChange={set("weight")} />
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700">Weight unit</label>
+              <Select
+                value={form.weightUnit}
+                onValueChange={(weightUnit) => setForm((f) => ({ ...f, weightUnit: weightUnit as "KG" | "LB" }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="KG">KG</SelectItem>
+                  <SelectItem value="LB">LB</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50/60 px-6 py-4">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" loading={isLoading}>
+        <Button type="submit" form={FORM_ID} loading={isLoading}>
           {isEditing ? "Save changes" : "Publish listing"}
         </Button>
       </div>
-    </form>
+    </div>
   );
 }

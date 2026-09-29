@@ -109,46 +109,50 @@ export function HsCodesManager() {
         <EmptyState message="No HS codes yet." />
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3">Chapter</th>
-                <th className="px-4 py-3">License</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((hs) => (
-                <tr key={hs.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono text-slate-900">{hs.code}</td>
-                  <td className="px-4 py-3 text-slate-600">{hs.description}</td>
-                  <td className="px-4 py-3 text-slate-600">{hs.chapter}</td>
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => updateHsCode({ id: hs.id, requiresLicense: !hs.requiresLicense })}
-                      className={
-                        hs.requiresLicense
-                          ? "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700"
-                          : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500"
-                      }
-                    >
-                      {hs.requiresLicense ? "Required" : "Not required"}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => handleDelete(hs.id, hs.code)}
-                      className="text-xs font-medium text-red-600 hover:text-red-700"
-                    >
-                      Remove
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-indigo-50/70">
+                <tr>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Sr. No</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Code</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Description</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Chapter</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">License</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((hs, i) => (
+                  <tr key={hs.id} className="transition hover:bg-slate-50">
+                    <td className="px-4 py-3.5 text-slate-400">{(page - 1) * PAGE_SIZE + i + 1}</td>
+                    <td className="px-4 py-3.5 font-mono text-slate-900">{hs.code}</td>
+                    <td className="px-4 py-3.5 text-slate-600">{hs.description}</td>
+                    <td className="px-4 py-3.5 text-slate-600">{hs.chapter}</td>
+                    <td className="px-4 py-3.5">
+                      <button
+                        onClick={() => updateHsCode({ id: hs.id, requiresLicense: !hs.requiresLicense })}
+                        className={
+                          hs.requiresLicense
+                            ? "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"
+                            : "rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500"
+                        }
+                      >
+                        {hs.requiresLicense ? "Required" : "Not required"}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        onClick={() => handleDelete(hs.id, hs.code)}
+                        className="text-xs font-medium text-red-600 hover:text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination page={page} limit={PAGE_SIZE} total={data?.meta.total ?? 0} onPageChange={setPage} />
         </div>
       )}

@@ -20,7 +20,7 @@ export function AuthSplitLayout({
     <div className="min-h-screen bg-white">
       <div className="flex min-h-screen flex-col lg:flex-row">
         {/* Left panel — desktop only, no overlap */}
-        <aside className="relative hidden overflow-hidden lg:block lg:w-[480px] lg:shrink-0 xl:w-[520px]">
+        <aside className="relative hidden overflow-hidden lg:block lg:w-[480px] lg:shrink-0 xl:w-[560px] 2xl:w-[640px]">
           <div className="h-full min-h-screen">
             <AuthHero variant={variant} />
           </div>
@@ -33,7 +33,7 @@ export function AuthSplitLayout({
           </div>
 
           <div className="flex flex-1 items-center justify-center overflow-y-auto px-5 py-10 sm:px-10 lg:px-16 xl:px-20">
-            <div className="my-auto w-full max-w-[400px] py-4">
+            <div className="my-auto w-full max-w-[400px] py-4 lg:max-w-[440px] xl:max-w-[500px]">
               <div className="mb-8 text-center">
                 <h1 className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">
                   {title}

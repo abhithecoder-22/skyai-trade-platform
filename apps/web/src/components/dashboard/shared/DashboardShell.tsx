@@ -15,17 +15,25 @@ interface NavItem {
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   BUYER: [
     { label: "Overview", href: "/dashboard/buyer", icon: "◻" },
+    { label: "Orders", href: "/dashboard/buyer/orders", icon: "▥" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
     { label: "Cart", href: "/cart", icon: "◧" },
     { label: "Profile", href: "/profile", icon: "◐" },
   ],
   SELLER: [
     { label: "Overview", href: "/dashboard/seller", icon: "◻" },
+    { label: "Products", href: "/dashboard/seller/products", icon: "▤" },
+    { label: "Orders", href: "/dashboard/seller/orders", icon: "▥" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
     { label: "Profile", href: "/profile", icon: "◐" },
   ],
   ADMIN: [
     { label: "Overview", href: "/dashboard/admin", icon: "◻" },
+    { label: "Orders", href: "/dashboard/admin/orders", icon: "▥" },
+    { label: "Users", href: "/dashboard/admin/users", icon: "◐" },
+    { label: "Products", href: "/dashboard/admin/products", icon: "▤" },
+    { label: "HS Codes", href: "/dashboard/admin/hs-codes", icon: "◈" },
+    { label: "Countries", href: "/dashboard/admin/countries", icon: "⛶" },
     { label: "Marketplace", href: "/marketplace", icon: "◈" },
     { label: "Profile", href: "/profile", icon: "◐" },
   ],
@@ -44,7 +52,7 @@ export function DashboardShell({ role, userName, title, children }: DashboardShe
   const navItems = NAV_BY_ROLE[role];
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="fixed inset-0 flex overflow-hidden bg-slate-50">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="flex h-16 items-center gap-2 border-b border-slate-100 px-6">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
@@ -85,8 +93,8 @@ export function DashboardShell({ role, userName, title, children }: DashboardShe
         </div>
       </aside>
 
-      <div className="flex min-h-screen flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
+      <div className="flex h-screen flex-1 flex-col overflow-hidden">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
           <div className="flex items-center gap-2 lg:hidden">
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-600 text-xs font-bold text-white">
               S
@@ -108,7 +116,7 @@ export function DashboardShell({ role, userName, title, children }: DashboardShe
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8 lg:py-8">
           <h1 className="mb-6 text-xl font-semibold text-slate-900 lg:hidden">{title}</h1>
           {children}
         </main>

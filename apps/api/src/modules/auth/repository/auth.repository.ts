@@ -10,6 +10,7 @@ function toRecord(user: {
   companyName: string | null;
   country: string | null;
   emailVerified: boolean;
+  supabaseId?: string | null;
 }): AuthUserRecordModel {
   return {
     id: user.id,
@@ -20,6 +21,7 @@ function toRecord(user: {
     companyName: user.companyName ?? undefined,
     country: user.country ?? undefined,
     emailVerified: user.emailVerified,
+    supabaseId: user.supabaseId ?? undefined,
   };
 }
 
@@ -36,6 +38,8 @@ export class AuthRepository {
         fullName: data.fullName,
         role: data.role,
         passwordHash: data.passwordHash,
+        supabaseId: data.supabaseId,
+        emailVerified: data.emailVerified ?? false,
       },
     });
     return toRecord(user);
@@ -44,6 +48,15 @@ export class AuthRepository {
   async findById(id: string): Promise<AuthUserRecordModel | null> {
     const user = await prisma.user.findUnique({ where: { id } });
     return user ? toRecord(user) : null;
+  }
+
+  async findBySupabaseId(supabaseId: string): Promise<AuthUserRecordModel | null> {
+    const user = await prisma.user.findUnique({ where: { supabaseId } });
+    return user ? toRecord(user) : null;
+  }
+
+  async linkSupabaseId(id: string, supabaseId: string): Promise<void> {
+    await prisma.user.update({ where: { id }, data: { supabaseId } });
   }
 
   async updateProfile(id: string, data: UpdateProfileInputModel): Promise<AuthUserRecordModel | null> {

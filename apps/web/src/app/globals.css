@@ -79,3 +79,65 @@
 .orb-delayed {
   animation: orb-drift 12s ease-in-out 4s infinite;
 }
+
+/* Dual-thumb range slider (PriceRangeSlider): two overlaid <input
+   type="range"> elements share one track. The input itself is fully
+   transparent and click-through (pointer-events: none) except for its
+   thumb, which re-enables pointer events so only the draggable handle is
+   interactive — the standard technique for building a two-handle slider
+   out of native range inputs. */
+.range-thumb::-webkit-slider-thumb {
+  pointer-events: auto;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #1a4bff;
+  border: 2px solid white;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  cursor: pointer;
+}
+
+.range-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #1a4bff;
+  border: 2px solid white;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  cursor: pointer;
+}
+
+.range-thumb::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.range-thumb::-moz-range-track {
+  background: transparent;
+}
+
+/* Slim, unobtrusive scrollbar for small internal scroll areas (e.g. the
+   marketplace sidebar's Category list) — replaces the bulky default OS
+   scrollbar with a thin rounded thumb, visible only on hover. */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: #e2e8f0;
+  border-radius: 9999px;
+}
+
+.scrollbar-thin:hover::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+}

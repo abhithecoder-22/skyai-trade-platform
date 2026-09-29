@@ -28,19 +28,33 @@ export class PaymentRepository {
     return row ? toModel(row) : null;
   }
 
-  async create(data: {
+  /** Starts (or restarts) a checkout attempt for an order. Payment.orderId is
+   *  unique, so a second attempt — after a FAILED payment, or an abandoned
+   *  PENDING one from before checkout's own reuse check applied — would
+   *  violate that constraint on a plain create(); upserting instead lets a
+   *  fresh Razorpay order safely replace whatever attempt came before it. */
+  async upsertForOrder(data: {
     orderId: string;
     razorpayOrderId: string;
     amount: number;
     currency: string;
   }): Promise<PaymentModel> {
-    const row = await prisma.payment.create({
-      data: {
+    const row = await prisma.payment.upsert({
+      where: { orderId: data.orderId },
+      create: {
         orderId: data.orderId,
         razorpayOrderId: data.razorpayOrderId,
         amount: data.amount,
         currency: data.currency,
         status: "PENDING",
+      },
+      update: {
+        razorpayOrderId: data.razorpayOrderId,
+        razorpayPaymentId: null,
+        amount: data.amount,
+        currency: data.currency,
+        status: "PENDING",
+        paidAt: null,
       },
     });
     return toModel(row);

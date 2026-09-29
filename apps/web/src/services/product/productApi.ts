@@ -3,6 +3,8 @@ import type {
   ProductDetailResponse,
   ProductListQuery,
   ProductListResponse,
+  RequestImageUploadRequest,
+  RequestImageUploadResponseData,
   UpdateProductRequest,
 } from "@/models/product";
 import type { ApiSuccessResponse } from "@/models/shared";
@@ -55,6 +57,17 @@ export const productApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [{ type: "Product", id }, { type: "Product", id: "LIST" }],
     }),
 
+    requestProductImageUpload: builder.mutation<
+      ApiSuccessResponse<RequestImageUploadResponseData>,
+      RequestImageUploadRequest
+    >({
+      query: (body) => ({
+        url: "/products/upload-image-url",
+        method: "POST",
+        body,
+      }),
+    }),
+
     deactivateProduct: builder.mutation<ApiSuccessResponse<unknown>, string>({
       query: (id) => ({
         url: `/products/${id}`,
@@ -73,6 +86,7 @@ export const {
   useGetMyProductsQuery,
   useCreateProductMutation,
   useUpdateProductMutation,
+  useRequestProductImageUploadMutation,
   useDeactivateProductMutation,
   useLazyGetProductsQuery,
 } = productApi;

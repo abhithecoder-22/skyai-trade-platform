@@ -24,6 +24,25 @@ export const orderIdParamSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const advanceShipmentSchema = z.object({
+  status: z.enum([
+    "LABEL_CREATED",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "CUSTOMS",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "EXCEPTION",
+  ]),
+  location: z.string().min(1, "Location is required"),
+  note: z.string().optional(),
+});
+
+export const reviewComplianceSchema = z.object({
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  note: z.string().optional(),
+});
+
 export const orderListQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),

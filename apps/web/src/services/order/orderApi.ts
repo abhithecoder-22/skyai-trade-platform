@@ -1,4 +1,12 @@
-import type { CreateOrderRequest, Order, OrderDetailResponse, OrderListResponse, ShipOrderRequest } from "@/models/order";
+import type {
+  AdvanceShipmentRequest,
+  CreateOrderRequest,
+  Order,
+  OrderDetailResponse,
+  OrderListResponse,
+  ReviewComplianceRequest,
+  ShipOrderRequest,
+} from "@/models/order";
 import { baseApi } from "../shared/baseApi";
 
 export const orderApi = baseApi.injectEndpoints({
@@ -53,6 +61,30 @@ export const orderApi = baseApi.injectEndpoints({
         { type: "Order", id: "LIST" },
       ],
     }),
+
+    advanceShipment: builder.mutation<OrderDetailResponse, { id: string } & AdvanceShipmentRequest>({
+      query: ({ id, ...body }) => ({
+        url: `/orders/${id}/shipment/advance`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Order", id },
+        { type: "Order", id: "LIST" },
+      ],
+    }),
+
+    reviewCompliance: builder.mutation<OrderDetailResponse, { id: string } & ReviewComplianceRequest>({
+      query: ({ id, ...body }) => ({
+        url: `/orders/${id}/compliance-review`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Order", id },
+        { type: "Order", id: "LIST" },
+      ],
+    }),
   }),
 });
 
@@ -62,6 +94,8 @@ export const {
   useCreateOrderMutation,
   useShipOrderMutation,
   useConfirmDeliveryMutation,
+  useAdvanceShipmentMutation,
+  useReviewComplianceMutation,
 } = orderApi;
 
 export type { Order };

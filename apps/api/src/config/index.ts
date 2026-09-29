@@ -37,4 +37,15 @@ export const config = {
     pass: process.env.SMTP_PASS || "",
     from: process.env.SMTP_FROM || process.env.SMTP_USER || "",
   },
+  supabase: {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+  },
+  auth: {
+    // Toggle in .env: GOOGLE_AUTH_ENABLED=true/false. Off by default until
+    // Google is configured as an OAuth provider in the Supabase dashboard
+    // (Authentication > Providers > Google, using a real Google Cloud OAuth
+    // Client ID/Secret) — see docs/CLIENT_REQUIREMENTS.md.
+    googleEnabled: process.env.GOOGLE_AUTH_ENABLED === "true",
+  },
 } as const;

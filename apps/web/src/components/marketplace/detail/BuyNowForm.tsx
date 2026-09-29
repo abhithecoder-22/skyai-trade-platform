@@ -107,6 +107,9 @@ export function BuyNowForm({ productId, originCountry, hsCode }: BuyNowFormProps
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <p className="font-semibold">This destination is restricted</p>
           <p className="mt-0.5">{compliance.restrictedReason}</p>
+          <p className="mt-1 text-xs text-red-600">
+            You can still place the order — it will be held for admin compliance review instead of proceeding to payment.
+          </p>
         </div>
       )}
 
@@ -125,8 +128,8 @@ export function BuyNowForm({ productId, originCountry, hsCode }: BuyNowFormProps
         <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
           Cancel
         </Button>
-        <Button type="submit" loading={isLoading} disabled={isBlocked}>
-          Place order
+        <Button type="submit" loading={isLoading}>
+          {isBlocked ? "Place order (will be held for review)" : "Place order"}
         </Button>
       </div>
     </form>

@@ -1,10 +1,25 @@
 import type { ApiPaginatedResponse, ApiSuccessResponse } from "../shared/api.model";
 
+export interface AdminDailyTrendPoint {
+  date: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface AdminCountBreakdown {
+  key: string;
+  count: number;
+}
+
 export interface AdminStats {
   totalUsers: number;
   totalProducts: number;
   totalOrders: number;
   totalRevenue: number;
+  dailyTrend: AdminDailyTrendPoint[];
+  ordersByStatus: AdminCountBreakdown[];
+  usersByRole: AdminCountBreakdown[];
+  productsByStatus: AdminCountBreakdown[];
 }
 
 export interface AdminUser {

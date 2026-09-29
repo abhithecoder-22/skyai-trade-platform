@@ -2,7 +2,7 @@ import { Router } from "express";
 import { AsyncHandlerUtil, ValidateUtil } from "../../../core/utils";
 import { paymentController } from "../../../core/model";
 import { AuthMiddleware } from "../../../middleware/auth.middleware";
-import { createCheckoutBatchSchema, createCheckoutSchema } from "../schema/payment.schema";
+import { createCheckoutBatchSchema, createCheckoutSchema, verifyPaymentSchema } from "../schema/payment.schema";
 
 export const paymentRoutes = Router();
 
@@ -23,4 +23,11 @@ paymentRoutes.post(
 paymentRoutes.post(
   "/webhook",
   AsyncHandlerUtil.wrap(paymentController.handleWebhook)
+);
+
+paymentRoutes.post(
+  "/verify",
+  AuthMiddleware.authenticate,
+  ValidateUtil.request({ body: verifyPaymentSchema }),
+  AsyncHandlerUtil.wrap(paymentController.verifyPayment)
 );

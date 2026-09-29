@@ -2,7 +2,12 @@ import { Response } from "express";
 import { ResponseUtil } from "../../../core/utils/response.util";
 import { AuthRequest } from "../../../middleware/auth.middleware";
 import { ProductService } from "../service/product.service";
-import { CreateProductInputModel, ProductListQueryModel, UpdateProductInputModel } from "../model/product.model";
+import {
+  CreateProductInputModel,
+  ProductImageUploadInputModel,
+  ProductListQueryModel,
+  UpdateProductInputModel,
+} from "../model/product.model";
 
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
@@ -23,6 +28,13 @@ export class ProductController {
   getById = async (req: AuthRequest, res: Response): Promise<Response> => {
     const product = await this.productService.getById(req.params.id);
     return ResponseUtil.success(res, product);
+  };
+
+  requestImageUpload = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const sellerId = req.user?.id ?? "";
+    const input = req.body as ProductImageUploadInputModel;
+    const result = await this.productService.createImageUploadUrl(sellerId, input);
+    return ResponseUtil.success(res, result);
   };
 
   create = async (req: AuthRequest, res: Response): Promise<Response> => {

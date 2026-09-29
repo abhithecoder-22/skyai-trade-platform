@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { UserRole } from "@/models";
 import { getErrorMessage, useRegisterMutation } from "@/services";
-import { AuthError, Button, InputField } from "../shared";
+import { AuthError, Button, GoogleAuthButton, InputField } from "../shared";
 import { RoleSelector } from "./RoleSelector";
 
 export function RegisterForm() {
@@ -78,6 +78,8 @@ export function RegisterForm() {
       <Button type="submit" loading={isLoading} className="w-full">
         Create account
       </Button>
+
+      <GoogleAuthButton label="Sign up with Google" role={role} />
 
       <p className="text-center text-xs leading-relaxed text-slate-400">
         By signing up you agree to our Terms of Service and Privacy Policy.

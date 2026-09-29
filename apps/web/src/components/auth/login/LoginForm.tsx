@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getErrorMessage, useLoginMutation } from "@/services";
 import { TokenUtil } from "@/utils";
-import { AuthError, Button, InputField } from "../shared";
+import { AuthError, Button, GoogleAuthButton, InputField } from "../shared";
 
 export function LoginForm() {
   const router = useRouter();
@@ -71,6 +71,8 @@ export function LoginForm() {
       <Button type="submit" loading={isLoading} className="w-full">
         Sign in
       </Button>
+
+      <GoogleAuthButton label="Sign in with Google" />
     </form>
   );
 }

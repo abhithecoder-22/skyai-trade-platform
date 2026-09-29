@@ -2,6 +2,7 @@ export {
   authApi,
   useLoginMutation,
   useRegisterMutation,
+  useGoogleOAuthMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
   useUpdateProfileMutation,

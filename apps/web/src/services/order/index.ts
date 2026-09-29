@@ -5,4 +5,6 @@ export {
   useCreateOrderMutation,
   useShipOrderMutation,
   useConfirmDeliveryMutation,
+  useAdvanceShipmentMutation,
+  useReviewComplianceMutation,
 } from "./orderApi";

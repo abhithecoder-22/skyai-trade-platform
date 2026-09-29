@@ -3,9 +3,11 @@ import { AsyncHandlerUtil, ValidateUtil } from "../../../core/utils";
 import { orderController } from "../../../core/model";
 import { AuthMiddleware } from "../../../middleware/auth.middleware";
 import {
+  advanceShipmentSchema,
   createOrderSchema,
   orderIdParamSchema,
   orderListQuerySchema,
+  reviewComplianceSchema,
   shipOrderSchema,
 } from "../schema/order.schema";
 
@@ -46,4 +48,20 @@ orderRoutes.patch(
   AuthMiddleware.requireRole("BUYER"),
   ValidateUtil.request({ params: orderIdParamSchema }),
   AsyncHandlerUtil.wrap(orderController.markDelivered)
+);
+
+orderRoutes.patch(
+  "/:id/shipment/advance",
+  AuthMiddleware.authenticate,
+  AuthMiddleware.requireRole("ADMIN"),
+  ValidateUtil.request({ params: orderIdParamSchema, body: advanceShipmentSchema }),
+  AsyncHandlerUtil.wrap(orderController.advanceShipment)
+);
+
+orderRoutes.patch(
+  "/:id/compliance-review",
+  AuthMiddleware.authenticate,
+  AuthMiddleware.requireRole("ADMIN"),
+  ValidateUtil.request({ params: orderIdParamSchema, body: reviewComplianceSchema }),
+  AsyncHandlerUtil.wrap(orderController.reviewCompliance)
 );

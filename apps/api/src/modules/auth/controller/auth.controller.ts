@@ -5,6 +5,7 @@ import { AuthService } from "../service/auth.service";
 import {
   ChangePasswordInputModel,
   ForgotPasswordInputModel,
+  GoogleOAuthInputModel,
   LoginInputModel,
   RegisterInputModel,
   ResendVerificationInputModel,
@@ -25,6 +26,12 @@ export class AuthController {
   login = async (req: AuthRequest, res: Response): Promise<Response> => {
     const input = req.body as LoginInputModel;
     const result = await this.authService.login(input);
+    return ResponseUtil.success(res, result);
+  };
+
+  googleOAuth = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const input = req.body as GoogleOAuthInputModel;
+    const result = await this.authService.loginWithGoogle(input);
     return ResponseUtil.success(res, result);
   };
 

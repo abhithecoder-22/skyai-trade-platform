@@ -27,5 +27,10 @@ export function getErrorMessage(error: unknown): string {
     const data = (error as { data?: ApiErrorResponse }).data;
     return data?.error?.message ?? "Something went wrong";
   }
+  // Not an RTK Query error — e.g. a plain Error thrown from a direct fetch()
+  // (like the browser -> S3 presigned upload), which has no `.data` shape.
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
   return "Something went wrong";
 }

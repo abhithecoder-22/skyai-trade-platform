@@ -50,10 +50,20 @@ enum DocumentType {
   CERTIFICATE_OF_ORIGIN
 }
 
+// Manual logistics pipeline stages, standing in for real DHL/FedEx tracking
+// webhooks until that integration lands — an admin advances a shipment
+// through these via POST /admin/orders/:id/shipment/advance, and each
+// transition is recorded as a ShipmentEvent for the buyer/seller-facing
+// progress bar.
 enum ShipmentStatus {
   PENDING
+  LABEL_CREATED
+  PICKED_UP
   IN_TRANSIT
+  CUSTOMS
+  OUT_FOR_DELIVERY
   DELIVERED
+  EXCEPTION
 }
 
 model User {
@@ -122,6 +132,13 @@ model Order {
   isInternational  Boolean     @default(false)
   shippingAddress  Json
   complianceResult Json
+  // Admin resolution of a COMPLIANCE_HOLD — closes the loop that the
+  // automatic hold on its own leaves open (buyer/seller are both stuck
+  // otherwise). Set together when an admin approves or rejects the hold.
+  complianceReviewDecision String?
+  complianceReviewNote     String?
+  complianceReviewedById   String?
+  complianceReviewedAt     DateTime?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
@@ -162,13 +179,36 @@ model Shipment {
   carrier           String
   trackingNumber    String?
   status            ShipmentStatus @default(PENDING)
+  // Latest known checkpoint, e.g. "Mumbai Sorting Facility, IN" — denormalized
+  // from the most recent ShipmentEvent for quick display without a join.
+  currentLocation   String?
   estimatedDelivery DateTime?
   shippedAt         DateTime?
   deliveredAt       DateTime?
 
-  order Order @relation(fields: [orderId], references: [id])
+  order  Order           @relation(fields: [orderId], references: [id])
+  events ShipmentEvent[]
 
   @@map("shipments")
+}
+
+// One checkpoint in a shipment's manual logistics pipeline — the audit trail
+// behind the progress bar, and what an admin's "advance" action appends to.
+model ShipmentEvent {
+  id         String         @id @default(uuid())
+  shipmentId String
+  status     ShipmentStatus
+  location   String
+  note       String?
+  // Admin user id who logged this checkpoint; null for system-generated
+  // events (e.g. the initial PENDING/LABEL_CREATED on shipment creation).
+  createdById String?
+  createdAt  DateTime       @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id])
+
+  @@index([shipmentId])
+  @@map("shipment_events")
 }
 
 model Document {

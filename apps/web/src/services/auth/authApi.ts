@@ -1,6 +1,7 @@
 import type {
   ChangePasswordRequest,
   ForgotPasswordRequest,
+  GoogleOAuthRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
@@ -31,6 +32,15 @@ export const authApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
+    }),
+
+    googleOAuth: builder.mutation<LoginResponse, GoogleOAuthRequest>({
+      query: (body) => ({
+        url: "/auth/oauth/google",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Auth"],
     }),
 
     getMe: builder.query<MeResponse, void>({
@@ -93,6 +103,7 @@ export const authApi = baseApi.injectEndpoints({
 export const {
   useLoginMutation,
   useRegisterMutation,
+  useGoogleOAuthMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
   useUpdateProfileMutation,

@@ -6,6 +6,7 @@ import {
   createProductSchema,
   productIdParamSchema,
   productListQuerySchema,
+  requestImageUploadSchema,
   updateProductSchema,
 } from "../schema/product.schema";
 
@@ -23,6 +24,14 @@ productRoutes.get(
   AuthMiddleware.requireRole("SELLER"),
   ValidateUtil.request({ query: productListQuerySchema }),
   AsyncHandlerUtil.wrap(productController.listMine)
+);
+
+productRoutes.post(
+  "/upload-image-url",
+  AuthMiddleware.authenticate,
+  AuthMiddleware.requireRole("SELLER"),
+  ValidateUtil.request({ body: requestImageUploadSchema }),
+  AsyncHandlerUtil.wrap(productController.requestImageUpload)
 );
 
 productRoutes.get(

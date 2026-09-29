@@ -104,46 +104,50 @@ export function RestrictedCountriesManager() {
         <EmptyState message="No restricted countries configured." />
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Country</th>
-                <th className="px-4 py-3">HS prefix</th>
-                <th className="px-4 py-3">Reason</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((rc) => (
-                <tr key={rc.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-medium text-slate-900">{rc.countryCode}</td>
-                  <td className="px-4 py-3 font-mono text-slate-600">{rc.hsCodePattern ?? "— (all)"}</td>
-                  <td className="px-4 py-3 text-slate-600">{rc.reason}</td>
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => updateRestrictedCountry({ id: rc.id, isActive: !rc.isActive })}
-                      className={
-                        rc.isActive
-                          ? "rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700"
-                          : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500"
-                      }
-                    >
-                      {rc.isActive ? "Active" : "Inactive"}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => handleDelete(rc.id, rc.countryCode)}
-                      className="text-xs font-medium text-red-600 hover:text-red-700"
-                    >
-                      Remove
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-indigo-50/70">
+                <tr>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Sr. No</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Country</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">HS prefix</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Reason</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700">Status</th>
+                  <th className="px-4 py-3.5 font-semibold text-slate-700 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((rc, i) => (
+                  <tr key={rc.id} className="transition hover:bg-slate-50">
+                    <td className="px-4 py-3.5 text-slate-400">{(page - 1) * PAGE_SIZE + i + 1}</td>
+                    <td className="px-4 py-3.5 font-medium text-slate-900">{rc.countryCode}</td>
+                    <td className="px-4 py-3.5 font-mono text-slate-600">{rc.hsCodePattern ?? "— (all)"}</td>
+                    <td className="px-4 py-3.5 text-slate-600">{rc.reason}</td>
+                    <td className="px-4 py-3.5">
+                      <button
+                        onClick={() => updateRestrictedCountry({ id: rc.id, isActive: !rc.isActive })}
+                        className={
+                          rc.isActive
+                            ? "rounded-full bg-red-500 px-3 py-1 text-xs font-semibold text-white"
+                            : "rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500"
+                        }
+                      >
+                        {rc.isActive ? "Active" : "Inactive"}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        onClick={() => handleDelete(rc.id, rc.countryCode)}
+                        className="text-xs font-medium text-red-600 hover:text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination page={page} limit={PAGE_SIZE} total={data?.meta.total ?? 0} onPageChange={setPage} />
         </div>
       )}

@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useGetProductByIdQuery } from "@/services";
+import { cn } from "@/utils";
 import { BuyNowForm } from "./BuyNowForm";
 import { AddToCartButton } from "./AddToCartButton";
 
 export function ProductDetailContent({ productId }: { productId: string }) {
   const { data, isLoading, isError } = useGetProductByIdQuery(productId);
+  const [selectedImage, setSelectedImage] = useState(0);
 
   if (isLoading) {
     return (
@@ -37,12 +40,36 @@ export function ProductDetailContent({ productId }: { productId: string }) {
   return (
     <div className="mx-auto max-w-5xl px-6 py-12">
       <div className="grid gap-10 md:grid-cols-2">
-        <div className="flex h-80 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
-          {product.images[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={product.images[0]} alt={product.title} className="h-full w-full rounded-xl object-cover" />
-          ) : (
-            "No image"
+        <div className="space-y-3">
+          <div className="flex h-80 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
+            {product.imageUrls[selectedImage] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={product.imageUrls[selectedImage]}
+                alt={product.title}
+                className="h-full w-full rounded-xl object-cover"
+              />
+            ) : (
+              "No image"
+            )}
+          </div>
+          {product.imageUrls.length > 1 && (
+            <div className="flex gap-2">
+              {product.imageUrls.map((url, i) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => setSelectedImage(i)}
+                  className={cn(
+                    "h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition",
+                    i === selectedImage ? "border-brand-600" : "border-transparent hover:border-slate-300"
+                  )}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
 

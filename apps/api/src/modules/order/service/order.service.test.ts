@@ -6,7 +6,13 @@ import { ComplianceService } from "../../compliance/service/compliance.service";
 import { AuthRepository } from "../../auth/repository/auth.repository";
 import { AppError } from "../../../middleware/error-handler";
 import { ProductModel } from "../../product/model/product.model";
-import { OrderModel } from "../model/order.model";
+import { OrderModel, OrderPartyModel, OrderProductSummaryModel, ShipmentStatusModel } from "../model/order.model";
+
+// Shared enrichment fields every OrderModel fixture now needs — added
+// alongside product/buyer/seller info on the order detail page.
+const FIXTURE_PRODUCT: OrderProductSummaryModel = { id: "product-1", title: "Coffee Beans", category: "Food" };
+const FIXTURE_BUYER: OrderPartyModel = { id: "buyer-1", fullName: "Buyer One", email: "buyer@test.com" };
+const FIXTURE_SELLER: OrderPartyModel = { id: "seller-1", fullName: "Seller One", email: "seller@test.com" };
 
 const BASE_PRODUCT: ProductModel = {
   id: "product-1",
@@ -19,6 +25,7 @@ const BASE_PRODUCT: ProductModel = {
   originCountry: "US",
   hsCode: "0901.11",
   images: [],
+  imageUrls: [],
   status: "ACTIVE",
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
@@ -32,11 +39,18 @@ function makeServices(opts: {
   const product = opts.product === null ? null : { ...BASE_PRODUCT, ...opts.product };
 
   const orderRepository = {
-    create: vi.fn().mockImplementation(async (data) => ({ ...data, id: "order-1" }) as OrderModel),
+    create: vi
+      .fn()
+      .mockImplementation(
+        async (data) =>
+          ({ ...data, id: "order-1", product: FIXTURE_PRODUCT, buyer: FIXTURE_BUYER, seller: FIXTURE_SELLER }) as OrderModel
+      ),
     findById: vi.fn(),
     markPaid: vi.fn(),
     markShipped: vi.fn(),
     markDelivered: vi.fn(),
+    advanceShipment: vi.fn(),
+    reviewCompliance: vi.fn(),
     findMany: vi.fn(),
   } as unknown as OrderRepository;
 
@@ -184,6 +198,9 @@ describe("OrderService.ship", () => {
       isInternational: false,
       shippingAddress: VALID_INPUT.shippingAddress,
       complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+      product: FIXTURE_PRODUCT,
+      buyer: FIXTURE_BUYER,
+      seller: FIXTURE_SELLER,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       ...overrides,
@@ -251,6 +268,9 @@ describe("OrderService.markDelivered", () => {
       isInternational: false,
       shippingAddress: VALID_INPUT.shippingAddress,
       complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+      product: FIXTURE_PRODUCT,
+      buyer: FIXTURE_BUYER,
+      seller: FIXTURE_SELLER,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       ...overrides,
@@ -279,5 +299,177 @@ describe("OrderService.markDelivered", () => {
 
     expect(result.status).toBe("DELIVERED");
     expect(orderRepository.markDelivered).toHaveBeenCalledWith("order-1");
+  });
+});
+
+describe("OrderService.advanceShipment", () => {
+  let orderRepository: OrderRepository;
+  let productRepository: ProductRepository;
+  let complianceService: ComplianceService;
+  let authRepository: AuthRepository;
+  let service: OrderService;
+
+  beforeEach(() => {
+    ({ orderRepository, productRepository, complianceService, authRepository } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
+  });
+
+  function shippedOrderWithShipment(shipmentStatus: ShipmentStatusModel): OrderModel {
+    return {
+      id: "order-1",
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      productId: "product-1",
+      quantity: 1,
+      unitPrice: 50,
+      shippingCost: 10,
+      totalAmount: 60,
+      currency: "USD",
+      status: "SHIPPED",
+      isInternational: false,
+      shippingAddress: VALID_INPUT.shippingAddress,
+      complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+      shipment: {
+        carrier: "DHL",
+        trackingNumber: "T1",
+        status: shipmentStatus,
+        currentLocation: "Seller facility",
+        estimatedDelivery: null,
+        shippedAt: new Date().toISOString(),
+        deliveredAt: null,
+        events: [],
+      },
+      product: FIXTURE_PRODUCT,
+      buyer: FIXTURE_BUYER,
+      seller: FIXTURE_SELLER,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  it("refuses to advance an order with no shipment yet", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue({ ...shippedOrderWithShipment("LABEL_CREATED"), shipment: undefined });
+
+    await expect(
+      service.advanceShipment("order-1", { status: "PICKED_UP", location: "Depot" }, "admin-1")
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("refuses to move the pipeline backward", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderWithShipment("IN_TRANSIT"));
+
+    await expect(
+      service.advanceShipment("order-1", { status: "PICKED_UP", location: "Depot" }, "admin-1")
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(orderRepository.advanceShipment).not.toHaveBeenCalled();
+  });
+
+  it("advances the shipment forward through the pipeline", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderWithShipment("LABEL_CREATED"));
+    orderRepository.advanceShipment = vi.fn().mockResolvedValue(shippedOrderWithShipment("PICKED_UP"));
+
+    const result = await service.advanceShipment("order-1", { status: "PICKED_UP", location: "Depot" }, "admin-1");
+
+    expect(result.shipment?.status).toBe("PICKED_UP");
+    expect(orderRepository.advanceShipment).toHaveBeenCalledWith(
+      "order-1",
+      { status: "PICKED_UP", location: "Depot" },
+      "admin-1"
+    );
+  });
+
+  it("always allows flagging an EXCEPTION regardless of current stage", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(shippedOrderWithShipment("CUSTOMS"));
+    orderRepository.advanceShipment = vi.fn().mockResolvedValue(shippedOrderWithShipment("EXCEPTION"));
+
+    const result = await service.advanceShipment(
+      "order-1",
+      { status: "EXCEPTION", location: "Customs", note: "Held for inspection" },
+      "admin-1"
+    );
+
+    expect(result.shipment?.status).toBe("EXCEPTION");
+  });
+});
+
+describe("OrderService.reviewCompliance", () => {
+  let orderRepository: OrderRepository;
+  let productRepository: ProductRepository;
+  let complianceService: ComplianceService;
+  let authRepository: AuthRepository;
+  let service: OrderService;
+
+  beforeEach(() => {
+    ({ orderRepository, productRepository, complianceService, authRepository } = makeServices({}));
+    service = new OrderService(orderRepository, productRepository, complianceService, authRepository);
+  });
+
+  function heldOrderFixture(overrides: Partial<OrderModel>): OrderModel {
+    return {
+      id: "order-1",
+      buyerId: "buyer-1",
+      sellerId: "seller-1",
+      productId: "product-1",
+      quantity: 1,
+      unitPrice: 50,
+      shippingCost: 45,
+      totalAmount: 95,
+      currency: "USD",
+      status: "COMPLIANCE_HOLD",
+      isInternational: true,
+      shippingAddress: VALID_INPUT.shippingAddress,
+      complianceResult: { allowed: false, warnings: [], requiresLicense: false, restrictedReason: "sanctioned" },
+      product: FIXTURE_PRODUCT,
+      buyer: FIXTURE_BUYER,
+      seller: FIXTURE_SELLER,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...overrides,
+    };
+  }
+
+  it("refuses to review an order that isn't on COMPLIANCE_HOLD — this is the exact dead end being closed", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(heldOrderFixture({ status: "PENDING" }));
+
+    await expect(
+      service.reviewCompliance("order-1", { decision: "APPROVED" }, "admin-1")
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(orderRepository.reviewCompliance).not.toHaveBeenCalled();
+  });
+
+  it("approves a held order, releasing it back to PENDING", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(heldOrderFixture({}));
+    orderRepository.reviewCompliance = vi.fn().mockResolvedValue(
+      heldOrderFixture({
+        status: "PENDING",
+        complianceResult: { allowed: true, warnings: [], requiresLicense: false, restrictedReason: null },
+        complianceReview: { decision: "APPROVED", reviewedById: "admin-1", reviewedAt: new Date().toISOString() },
+      })
+    );
+
+    const result = await service.reviewCompliance("order-1", { decision: "APPROVED", note: "License confirmed" }, "admin-1");
+
+    expect(result.status).toBe("PENDING");
+    expect(result.complianceReview?.decision).toBe("APPROVED");
+    expect(orderRepository.reviewCompliance).toHaveBeenCalledWith(
+      "order-1",
+      { decision: "APPROVED", note: "License confirmed" },
+      "admin-1"
+    );
+  });
+
+  it("rejects a held order, cancelling it", async () => {
+    orderRepository.findById = vi.fn().mockResolvedValue(heldOrderFixture({}));
+    orderRepository.reviewCompliance = vi.fn().mockResolvedValue(
+      heldOrderFixture({
+        status: "CANCELLED",
+        complianceReview: { decision: "REJECTED", reviewedById: "admin-1", reviewedAt: new Date().toISOString() },
+      })
+    );
+
+    const result = await service.reviewCompliance("order-1", { decision: "REJECTED" }, "admin-1");
+
+    expect(result.status).toBe("CANCELLED");
+    expect(result.complianceReview?.decision).toBe("REJECTED");
   });
 });

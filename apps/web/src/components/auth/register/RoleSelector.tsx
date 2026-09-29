@@ -21,11 +21,10 @@ export function RoleSelector({ value, onChange }: RoleSelectorProps) {
             key={role.value}
             htmlFor={inputId}
             className={cn(
-              "relative cursor-pointer select-none rounded-lg border px-4 py-3 text-left transition",
-              "hover:border-slate-300 active:scale-[0.98]",
+              "relative cursor-pointer select-none rounded-xl p-px transition active:scale-[0.98]",
               selected
-                ? "border-brand-600 bg-brand-50 shadow-sm ring-2 ring-brand-600/20"
-                : "border-slate-200 bg-white"
+                ? "bg-gradient-to-br from-brand-600 to-sky-400 shadow-sm"
+                : "bg-slate-200 hover:bg-slate-300"
             )}
           >
             <input
@@ -37,15 +36,32 @@ export function RoleSelector({ value, onChange }: RoleSelectorProps) {
               onChange={() => onChange(role.value)}
               className="sr-only"
             />
-            <span
+            <div
               className={cn(
-                "block text-sm font-semibold",
-                selected ? "text-brand-700" : "text-slate-800"
+                "flex h-full flex-col justify-center gap-0.5 rounded-[11px] px-4 py-4 text-left transition",
+                selected ? "bg-brand-50" : "bg-white"
               )}
             >
-              {role.label}
-            </span>
-            <span className="mt-0.5 block text-xs text-slate-500">{role.description}</span>
+              <span
+                className={cn(
+                  "text-sm font-semibold leading-tight",
+                  selected ? "text-brand-700" : "text-slate-800"
+                )}
+              >
+                {role.label}
+              </span>
+              <span className="whitespace-nowrap text-xs leading-tight text-slate-500">
+                {role.description}
+              </span>
+            </div>
+
+            {selected && (
+              <span className="absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600">
+                <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 fill-none stroke-white stroke-2">
+                  <path d="M2.5 6.5 5 9l4.5-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            )}
           </label>
         );
       })}

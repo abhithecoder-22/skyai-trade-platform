@@ -11,6 +11,8 @@ import {
   CheckoutSessionModel,
   CreateCheckoutBatchInputModel,
   CreateCheckoutInputModel,
+  VerifyPaymentInputModel,
+  VerifyPaymentResultModel,
   WebhookResultModel,
 } from "../model/payment.model";
 import { PaymentUtils } from "../utils/payment.utils";
@@ -65,7 +67,7 @@ export class PaymentService {
     }
 
     const razorpayOrder = await PaymentUtils.createRazorpayOrder(order.id, order.totalAmount, order.currency);
-    await this.paymentRepository.create({
+    await this.paymentRepository.upsertForOrder({
       orderId: order.id,
       razorpayOrderId: razorpayOrder.id,
       amount: order.totalAmount,
@@ -123,7 +125,7 @@ export class PaymentService {
     const razorpayOrder = await PaymentUtils.createRazorpayOrder(input.orderIds.join(","), totalAmount, currency);
     await Promise.all(
       validOrders.map((order) =>
-        this.paymentRepository.create({
+        this.paymentRepository.upsertForOrder({
           orderId: order.id,
           razorpayOrderId: razorpayOrder.id,
           amount: order.totalAmount,
@@ -145,15 +147,7 @@ export class PaymentService {
     const entity = body.payload?.payment?.entity;
 
     if (body.event === "payment.captured" && entity) {
-      const orderIds = await this.paymentRepository.markCompleted(entity.order_id, entity.id);
-      for (const orderId of orderIds) {
-        await this.orderRepository.markPaid(orderId);
-        // Fire-and-forget: neither must ever block/fail the webhook response.
-        void this.documentService.generateForPaidOrder(orderId);
-        void this.notifyBuyerOfPayment(orderId).catch((err) => {
-          console.error(`[payment] Failed to notify buyer for order ${orderId}:`, err);
-        });
-      }
+      const orderIds = await this.completePayment(entity.order_id, entity.id);
       return { received: true, event: body.event, orderIds };
     }
 
@@ -163,6 +157,40 @@ export class PaymentService {
     }
 
     return { received: true, event: body.event };
+  }
+
+  /** Confirms payment directly from what Razorpay Checkout hands the browser
+   *  on success, instead of waiting on the webhook — the webhook requires
+   *  Razorpay's servers to reach our API over the public internet, which
+   *  `localhost` never is in local dev, and can also just be slow/delayed in
+   *  production. Safe to run alongside the webhook: markCompleted() only
+   *  touches payments still PENDING, so whichever path arrives first wins
+   *  and the other becomes a no-op. */
+  async verifyPayment(input: VerifyPaymentInputModel): Promise<VerifyPaymentResultModel> {
+    const valid = PaymentUtils.verifyPaymentSignature(
+      input.razorpayOrderId,
+      input.razorpayPaymentId,
+      input.razorpaySignature
+    );
+    if (!valid) {
+      throw new AppError("UNAUTHORIZED", "Invalid payment signature", 401);
+    }
+
+    const orderIds = await this.completePayment(input.razorpayOrderId, input.razorpayPaymentId);
+    return { verified: true, orderIds };
+  }
+
+  private async completePayment(razorpayOrderId: string, razorpayPaymentId: string): Promise<string[]> {
+    const orderIds = await this.paymentRepository.markCompleted(razorpayOrderId, razorpayPaymentId);
+    for (const orderId of orderIds) {
+      await this.orderRepository.markPaid(orderId);
+      // Fire-and-forget: neither must ever block/fail the caller (webhook response or verify request).
+      void this.documentService.generateForPaidOrder(orderId);
+      void this.notifyBuyerOfPayment(orderId).catch((err) => {
+        console.error(`[payment] Failed to notify buyer for order ${orderId}:`, err);
+      });
+    }
+    return orderIds;
   }
 
   private async notifyBuyerOfPayment(orderId: string): Promise<void> {

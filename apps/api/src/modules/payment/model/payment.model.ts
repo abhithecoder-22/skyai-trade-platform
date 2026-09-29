@@ -37,3 +37,17 @@ export interface WebhookResultModel {
   event: string;
   orderIds?: string[];
 }
+
+/** What Razorpay Checkout hands back to the browser's `handler` callback on
+ *  success — used to confirm payment immediately, without depending on the
+ *  webhook reaching us (it can't, in local dev). */
+export interface VerifyPaymentInputModel {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface VerifyPaymentResultModel {
+  verified: boolean;
+  orderIds: string[];
+}

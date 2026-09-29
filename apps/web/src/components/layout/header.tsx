@@ -4,11 +4,25 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils";
 import { useCart } from "@/hooks/useCart";
+import { useGetMeQuery } from "@/services";
+import { TokenUtil } from "@/utils/auth";
+import { dashboardPathForRole, logout } from "@/hooks/useAuth";
+import { useRouter } from "next/navigation";
 
 export function Header({ solid = false }: { solid?: boolean } = {}) {
   const [scrolledPast, setScrolledPast] = useState(false);
   const { items } = useCart();
   const cartCount = items.reduce((sum, i) => sum + i.quantity, 0);
+  const router = useRouter();
+
+  // Avoid a hydration mismatch: localStorage isn't available on the server,
+  // so only decide "logged in or not" after mount.
+  const [hasToken, setHasToken] = useState(false);
+  useEffect(() => {
+    setHasToken(TokenUtil.exists());
+  }, []);
+  const { data } = useGetMeQuery(undefined, { skip: !hasToken });
+  const user = data?.data;
 
   useEffect(() => {
     if (solid) return;
@@ -75,36 +89,63 @@ export function Header({ solid = false }: { solid?: boolean } = {}) {
               </span>
             )}
           </Link>
-          <Link
-            href="/auth/login"
-            className={cn(
-              "text-sm font-medium transition hover:opacity-80",
-              scrolled ? "text-slate-600 hover:text-brand-600" : "text-white/90 hover:text-white"
-            )}
-          >
-            Login
-          </Link>
-          <Link
-            href="/auth/register"
-            className={cn(
-              "rounded-xl px-5 py-2.5 text-sm font-semibold transition hover:scale-105",
-              scrolled
-                ? "bg-brand-600 text-white shadow-sm hover:bg-brand-700"
-                : "bg-white text-brand-800 shadow-glow-sm hover:bg-blue-50"
-            )}
-          >
-            Get Started
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href={dashboardPathForRole(user.role)}
+                className={cn(
+                  "text-sm font-medium transition hover:opacity-80",
+                  scrolled ? "text-slate-600 hover:text-brand-600" : "text-white/90 hover:text-white"
+                )}
+              >
+                Dashboard
+              </Link>
+              <button
+                onClick={() => logout(router)}
+                className={cn(
+                  "rounded-xl px-5 py-2.5 text-sm font-semibold transition hover:scale-105",
+                  scrolled
+                    ? "bg-brand-600 text-white shadow-sm hover:bg-brand-700"
+                    : "bg-white text-brand-800 shadow-glow-sm hover:bg-blue-50"
+                )}
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/auth/login"
+                className={cn(
+                  "text-sm font-medium transition hover:opacity-80",
+                  scrolled ? "text-slate-600 hover:text-brand-600" : "text-white/90 hover:text-white"
+                )}
+              >
+                Login
+              </Link>
+              <Link
+                href="/auth/register"
+                className={cn(
+                  "rounded-xl px-5 py-2.5 text-sm font-semibold transition hover:scale-105",
+                  scrolled
+                    ? "bg-brand-600 text-white shadow-sm hover:bg-brand-700"
+                    : "bg-white text-brand-800 shadow-glow-sm hover:bg-blue-50"
+                )}
+              >
+                Get Started
+              </Link>
+            </>
+          )}
         </nav>
 
         <Link
-          href="/auth/register"
+          href={user ? dashboardPathForRole(user.role) : "/auth/register"}
           className={cn(
             "rounded-xl px-4 py-2 text-sm font-semibold md:hidden",
             scrolled ? "bg-brand-600 text-white" : "bg-white text-brand-800"
           )}
         >
-          Get Started
+          {user ? "Dashboard" : "Get Started"}
         </Link>
       </div>
     </header>

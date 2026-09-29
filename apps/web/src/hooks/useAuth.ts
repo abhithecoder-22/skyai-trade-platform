@@ -6,7 +6,7 @@ import { useGetMeQuery } from "@/services";
 import { TokenUtil } from "@/utils";
 import type { UserRole } from "@/models";
 
-function dashboardPathForRole(role: UserRole): string {
+export function dashboardPathForRole(role: UserRole): string {
   if (role === "SELLER") return "/dashboard/seller";
   if (role === "ADMIN") return "/dashboard/admin";
   return "/dashboard/buyer";

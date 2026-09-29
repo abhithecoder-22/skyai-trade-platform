@@ -5,6 +5,7 @@ import { AuthMiddleware } from "../../../middleware/auth.middleware";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
+  googleOAuthSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -25,6 +26,12 @@ authRoutes.post(
   "/login",
   ValidateUtil.request({ body: loginSchema }),
   AsyncHandlerUtil.wrap(authController.login)
+);
+
+authRoutes.post(
+  "/oauth/google",
+  ValidateUtil.request({ body: googleOAuthSchema }),
+  AsyncHandlerUtil.wrap(authController.googleOAuth)
 );
 
 authRoutes.get(

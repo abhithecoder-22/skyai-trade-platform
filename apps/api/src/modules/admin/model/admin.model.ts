@@ -1,8 +1,24 @@
+export interface AdminDailyTrendPointModel {
+  date: string;
+  orders: number;
+  revenue: number;
+}
+
+export interface AdminCountBreakdownModel {
+  key: string;
+  count: number;
+}
+
 export interface AdminStatsModel {
   totalUsers: number;
   totalProducts: number;
   totalOrders: number;
   totalRevenue: number;
+  /** Oldest-first, one entry per day, for the trailing STATS_TREND_DAYS window. */
+  dailyTrend: AdminDailyTrendPointModel[];
+  ordersByStatus: AdminCountBreakdownModel[];
+  usersByRole: AdminCountBreakdownModel[];
+  productsByStatus: AdminCountBreakdownModel[];
 }
 
 export interface AdminUserModel {

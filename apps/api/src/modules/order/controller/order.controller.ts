@@ -2,7 +2,13 @@ import { Response } from "express";
 import { ResponseUtil } from "../../../core/utils/response.util";
 import { AuthRequest } from "../../../middleware/auth.middleware";
 import { OrderService } from "../service/order.service";
-import { CreateOrderInputModel, OrderListQueryModel, ShipOrderInputModel } from "../model/order.model";
+import {
+  AdvanceShipmentInputModel,
+  CreateOrderInputModel,
+  OrderListQueryModel,
+  ReviewComplianceInputModel,
+  ShipOrderInputModel,
+} from "../model/order.model";
 
 export class OrderController {
   constructor(private readonly orderService: OrderService) {}
@@ -35,6 +41,20 @@ export class OrderController {
   markDelivered = async (req: AuthRequest, res: Response): Promise<Response> => {
     const buyerId = req.user?.id ?? "";
     const order = await this.orderService.markDelivered(req.params.id, buyerId);
+    return ResponseUtil.success(res, order);
+  };
+
+  advanceShipment = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const adminUserId = req.user?.id ?? "";
+    const input = req.body as AdvanceShipmentInputModel;
+    const order = await this.orderService.advanceShipment(req.params.id, input, adminUserId);
+    return ResponseUtil.success(res, order);
+  };
+
+  reviewCompliance = async (req: AuthRequest, res: Response): Promise<Response> => {
+    const adminUserId = req.user?.id ?? "";
+    const input = req.body as ReviewComplianceInputModel;
+    const order = await this.orderService.reviewCompliance(req.params.id, input, adminUserId);
     return ResponseUtil.success(res, order);
   };
 }

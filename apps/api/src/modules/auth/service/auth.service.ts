@@ -4,8 +4,10 @@ import { AuthRepository } from "../repository/auth.repository";
 import {
   AuthTokenModel,
   AuthUserModel,
+  AuthUserRecordModel,
   ChangePasswordInputModel,
   ForgotPasswordInputModel,
+  GoogleOAuthInputModel,
   LoginInputModel,
   RegisterInputModel,
   ResendVerificationInputModel,
@@ -21,7 +23,7 @@ import { EmailTemplates } from "../../notification/utils/emailTemplates.utils";
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-function toPublicUser(user: AuthUserModel): AuthUserModel {
+function toPublicUser(user: AuthUserRecordModel): AuthUserModel {
   return {
     id: user.id,
     email: user.email,
@@ -30,6 +32,7 @@ function toPublicUser(user: AuthUserModel): AuthUserModel {
     companyName: user.companyName,
     country: user.country,
     emailVerified: user.emailVerified,
+    authProvider: user.supabaseId ? "GOOGLE" : "LOCAL",
   };
 }
 
@@ -80,6 +83,64 @@ export class AuthService {
     return { token, user: toPublicUser(user) };
   }
 
+  /** Signs a user in via Google, using Supabase Auth as the OAuth broker:
+   *  the browser completes `supabase.auth.signInWithOAuth({ provider: "google" })`
+   *  and hands us its resulting Supabase access token, which we verify against
+   *  Supabase's `/auth/v1/user` endpoint, then map to (or create) our own
+   *  `User` row and issue our own app JWT — same shape as a normal login. */
+  async loginWithGoogle(input: GoogleOAuthInputModel): Promise<AuthTokenModel> {
+    if (!config.auth.googleEnabled) {
+      throw new AppError("FORBIDDEN", "Google sign-in is not enabled", 403);
+    }
+    if (!config.supabase.url || !config.supabase.anonKey) {
+      throw new AppError("INTERNAL_ERROR", "Supabase is not configured", 500);
+    }
+
+    const resp = await fetch(`${config.supabase.url}/auth/v1/user`, {
+      headers: {
+        apikey: config.supabase.anonKey,
+        Authorization: `Bearer ${input.accessToken}`,
+      },
+    });
+    if (!resp.ok) {
+      throw new AppError("UNAUTHORIZED", "Invalid or expired Google session", 401);
+    }
+
+    const supabaseUser = (await resp.json()) as {
+      id: string;
+      email?: string;
+      user_metadata?: { full_name?: string; name?: string };
+    };
+    if (!supabaseUser.email) {
+      throw new AppError("VALIDATION_ERROR", "Google account has no email address", 422);
+    }
+
+    let user = await this.authRepository.findBySupabaseId(supabaseUser.id);
+    if (!user) {
+      user = await this.authRepository.findByEmail(supabaseUser.email);
+      if (user) {
+        await this.authRepository.linkSupabaseId(user.id, supabaseUser.id);
+      }
+    }
+
+    if (!user) {
+      // OAuth users never log in with a password, so a random, never-shared
+      // hash just fills the (required) column rather than being a real credential.
+      const passwordHash = await AuthUtils.hashPassword(crypto.randomBytes(32).toString("hex"));
+      user = await this.authRepository.create({
+        email: supabaseUser.email,
+        fullName: supabaseUser.user_metadata?.full_name || supabaseUser.user_metadata?.name || supabaseUser.email,
+        role: input.role ?? "BUYER",
+        passwordHash,
+        supabaseId: supabaseUser.id,
+        emailVerified: true, // Google already verified this email address.
+      });
+    }
+
+    const token = AuthUtils.generateToken(user);
+    return { token, user: toPublicUser(user) };
+  }
+
   async getProfile(userId: string): Promise<AuthUserModel> {
     const user = await this.authRepository.findById(userId);
     if (!user) {
@@ -100,6 +161,13 @@ export class AuthService {
     const user = await this.authRepository.findById(userId);
     if (!user) {
       throw new AppError("NOT_FOUND", `User with id '${userId}' not found`, 404);
+    }
+    if (user.supabaseId) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "This account signs in with Google and has no password to change",
+        422
+      );
     }
 
     const matches = await AuthUtils.comparePassword(input.currentPassword, user.passwordHash);

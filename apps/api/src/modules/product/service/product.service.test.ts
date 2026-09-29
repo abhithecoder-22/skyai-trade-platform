@@ -13,6 +13,7 @@ const PRODUCT: ProductModel = {
   category: "Food",
   originCountry: "US",
   images: [],
+  imageUrls: [],
   status: "ACTIVE",
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),

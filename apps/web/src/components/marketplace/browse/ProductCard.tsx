@@ -15,9 +15,9 @@ export function ProductCard({ product }: ProductCardProps) {
       className="group block rounded-xl border bg-white p-4 shadow-sm transition hover:shadow-md"
     >
       <div className="mb-3 flex h-40 items-center justify-center rounded-lg bg-gray-100 text-gray-400">
-        {product.images[0] ? (
+        {product.imageUrls[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.images[0]} alt={product.title} className="h-full w-full rounded-lg object-cover" />
+          <img src={product.imageUrls[0]} alt={product.title} className="h-full w-full rounded-lg object-cover" />
         ) : (
           "No image"
         )}

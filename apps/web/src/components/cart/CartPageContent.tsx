@@ -6,9 +6,21 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { Header, Footer } from "@/components/layout";
 import { useCart } from "@/hooks/useCart";
-import { useCreateOrderMutation, useCreateCheckoutBatchMutation, useGetMeQuery, getErrorMessage } from "@/services";
+import {
+  useCreateOrderMutation,
+  useCreateCheckoutBatchMutation,
+  useVerifyPaymentMutation,
+  useGetMeQuery,
+  getErrorMessage,
+} from "@/services";
 import { TokenUtil } from "@/utils";
 import { Button, InputField } from "@/components/auth/shared";
+
+interface RazorpaySuccessResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
 
 declare global {
   interface Window {
@@ -24,6 +36,7 @@ export function CartPageContent() {
   const { items, updateQuantity, removeItem, clear } = useCart();
   const [createOrder] = useCreateOrderMutation();
   const [createCheckoutBatch] = useCreateCheckoutBatchMutation();
+  const [verifyPayment] = useVerifyPaymentMutation();
 
   const [address, setAddress] = useState({ fullName: "", street: "", city: "", state: "", postalCode: "", country: "" });
   const [error, setError] = useState("");
@@ -92,9 +105,21 @@ export function CartPageContent() {
         description: `${payable.length} item(s)`,
         prefill: { name: user.fullName, email: user.email },
         theme: { color: "#2563eb" },
-        handler: () => {
+        handler: async (response: RazorpaySuccessResponse) => {
+          // Confirm directly from what Checkout just handed us — don't wait
+          // on the webhook, which requires Razorpay's servers to reach our
+          // API over the public internet (never true for `localhost`).
+          try {
+            await verifyPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            }).unwrap();
+          } catch (err) {
+            setError(getErrorMessage(err));
+          }
           clear();
-          setTimeout(() => router.push("/dashboard/buyer"), 1000);
+          router.push("/dashboard/buyer/orders");
         },
       });
       razorpay.open();

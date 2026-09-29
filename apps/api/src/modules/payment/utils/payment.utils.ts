@@ -48,4 +48,24 @@ export class PaymentUtils {
     if (expectedBuf.length !== actualBuf.length) return false;
     return crypto.timingSafeEqual(expectedBuf, actualBuf);
   }
+
+  /** Verifies the signature Razorpay Checkout hands back to the browser on
+   *  success (`razorpay_order_id|razorpay_payment_id`, HMAC'd with the API
+   *  *key secret* — a different scheme and secret than the webhook's). This
+   *  lets the frontend confirm payment immediately, independent of whether
+   *  Razorpay's servers can reach our webhook URL at all — the case in local
+   *  dev, where `localhost` isn't publicly reachable. */
+  static verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
+    if (!config.razorpay.keySecret) {
+      throw new Error("RAZORPAY_KEY_SECRET is not configured");
+    }
+    const expected = crypto
+      .createHmac("sha256", config.razorpay.keySecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+    const expectedBuf = Buffer.from(expected);
+    const actualBuf = Buffer.from(signature || "");
+    if (expectedBuf.length !== actualBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, actualBuf);
+  }
 }

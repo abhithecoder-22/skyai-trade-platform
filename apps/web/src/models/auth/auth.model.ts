@@ -8,6 +8,7 @@ export interface AuthUser {
   companyName?: string;
   country?: string;
   emailVerified: boolean;
+  authProvider: "LOCAL" | "GOOGLE";
 }
 
 export interface LoginRequest {
@@ -57,6 +58,11 @@ export interface VerifyEmailRequest {
 
 export interface ResendVerificationRequest {
   email: string;
+}
+
+export interface GoogleOAuthRequest {
+  accessToken: string;
+  role?: Extract<UserRole, "BUYER" | "SELLER">;
 }
 
 export interface AuthFormErrors {
